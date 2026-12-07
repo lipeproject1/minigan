@@ -303,6 +303,7 @@ var TABS = [
   ['sueldos', 'Sueldos', ['directora']],
   ['becas', 'Becas', ['directora']],
   ['donaciones', 'Donaciones', ['directora']],
+  ['comparar', 'Comparar precios', ['directora']],
   ['finanzas', 'Finanzas', ['directora']],
   ['ajustes', 'Ajustes', ['directora']],
   ['archivos', 'Archivos', ['directora', 'secretaria', 'jefa']]
@@ -1209,6 +1210,65 @@ function answerQ(btn, id) {
 function viewFileInline(id) { call('getFile', { id: id }).then(function (f) { var w = document.createElement('div'); w.className = 'modal'; w.style.zIndex = 60; w.innerHTML = '<div class="box"><button class="btn ghost close" onclick="this.closest(\'.modal\').remove()">✕ Cerrar</button>' + (/^image/.test(f.mime) ? '<img style="width:100%" src="data:' + f.mime + ';base64,' + f.data + '">' : '<a class="btn" download="' + esc(f.nombre) + '" href="data:' + f.mime + ';base64,' + f.data + '">Descargar</a>') + '</div>'; document.body.appendChild(w); }).catch(fail); }
 
 // ---------------------------------------------------------------- donaciones
+/* ---------- Comparar precios (solo directora) ---------- */
+var PB = null, PB_Q = '';
+VIEWS.comparar = function () { call('priceBook').then(function (d) { PB = d; renderPB(); }).catch(fail); };
+function pbForm(e) {
+  e = e || {};
+  var prods = (PB.productos || []).map(function (g) { return g.producto; });
+  return '<div class="card" id="pbFormCard"><h2>' + (e.id ? '✏️ Corregir precio' : '🏷️ Anotar un precio') + '</h2>' +
+    '<p class="small muted">Algo que compraste o que viste en un negocio, para acordarte la próxima vez.</p><div class="grid2">' +
+    '<div><label>¿Qué es?</label><input id="pbP" list="pbPL" value="' + esc(e.producto || '') + '" placeholder="Ej: Globos x 50, Papel afiche"><datalist id="pbPL">' + prods.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
+    fld('Precio $', 'pbM', e.precio || '', 'inputmode="decimal"') +
+    '<div><label>¿En qué negocio?</label><input id="pbT" list="pbTL" value="' + esc(e.tienda || '') + '" placeholder="Ej: Librería Sur, Mercado Libre"><datalist id="pbTL">' + (PB.tiendas || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
+    fld('Cantidad / presentación (opcional)', 'pbC', e.cantidad || '', 'placeholder="Ej: paquete x 12, 1 kg"') +
+    sel('¿Lo compraste o lo viste?', 'pbTi', [['Comprado', 'Lo compré'], ['Visto', 'Solo lo vi']], e.tipo || 'Comprado') +
+    fld('Fecha', 'pbF', e.fecha || today(), 'type="date"') + fld('Nota (opcional)', 'pbN', e.nota || '', 'placeholder="Ej: con descuento en efectivo"') + '</div>' +
+    '<div class="actions"><button class="btn acc" onclick="savePB(this,\'' + (e.id || '') + '\')">Guardar</button>' + (e.id ? '<button class="btn ghost" onclick="renderPB()">Cancelar</button>' : '') + '</div></div>';
+}
+function renderPB(edit) {
+  var q = normTxt(PB_Q), list = (PB.productos || []).filter(function (g) { return !q || normTxt(g.producto + ' ' + g.tiendas.map(function (t) { return t.tienda; }).join(' ')).indexOf(q) >= 0; });
+  var h = pbForm(edit) + '<div class="card"><h3>📒 Mis precios</h3>' +
+    '<input id="pbQ" placeholder="🔍 Buscar producto o negocio…" value="' + esc(PB_Q) + '" oninput="PB_Q=this.value;renderPBList()">' +
+    '<div id="pbList">' + pbList(list) + '</div></div>';
+  $('#view').innerHTML = h;
+  if (edit) window.scrollTo(0, 0);
+}
+function renderPBList() {
+  var q = normTxt(PB_Q);
+  $('#pbList').innerHTML = pbList((PB.productos || []).filter(function (g) { return !q || normTxt(g.producto + ' ' + g.tiendas.map(function (t) { return t.tienda; }).join(' ')).indexOf(q) >= 0; }));
+}
+function pbList(list) {
+  if (!(PB.productos || []).length) return '<p class="muted">Todavía no anotaste precios. Usá el formulario de arriba.</p>';
+  if (!list.length) return '<p class="muted">No encontré nada con eso.</p>';
+  return list.map(function (g) {
+    var b = g.masBarato, u = g.ultimaCompra;
+    var h = '<div class="kid"><div class="kid-h"><div><b>' + esc(g.producto) + '</b>' +
+      (g.tiendas.length > 1 ? '<div class="small" style="color:var(--ok)">✅ Más barato: <b>' + esc(b.tienda) + '</b> ' + money(b.precio) + (b.cantidad ? ' (' + esc(b.cantidad) + ')' : '') + '</div>' : '') +
+      (u ? '<div class="small muted">La última vez pagaste ' + money(u.precio) + ' en ' + esc(u.tienda) + ' · ' + fdate(u.fecha) + '</div>' : '') + '</div>' +
+      '<button class="btn ghost sm" style="white-space:nowrap" onclick="pbAddFor(\'' + esc(g.producto).replace(/'/g, "\\'") + '\')">+ precio</button></div>';
+    h += '<table class="t" style="margin-top:6px"><tr><th>Negocio</th><th>Precio</th><th>Fecha</th></tr>' + g.tiendas.map(function (t, i) {
+      return '<tr' + (i === 0 && g.tiendas.length > 1 ? ' style="background:#eef8f0"' : '') + '><td>' + esc(t.tienda) + (t.cantidad ? '<div class="tiny muted">' + esc(t.cantidad) + '</div>' : '') + '</td><td><b>' + money(t.precio) + '</b>' + (t.tipo === 'Visto' ? '<div class="tiny muted">visto</div>' : '') + '</td><td class="small">' + fdate(t.fecha) + '</td></tr>';
+    }).join('') + '</table>';
+    if (g.items.length > g.tiendas.length || g.items.length) {
+      h += '<details style="margin-top:6px"><summary class="small">Historial (' + g.items.length + ')</summary>' + g.items.map(function (e) {
+        return '<div class="small" style="display:flex;justify-content:space-between;gap:6px;align-items:center;padding:4px 0;border-top:1px solid #eee"><span>' + fdate(e.fecha) + ' · ' + esc(e.tienda) + ' · <b>' + money(e.precio) + '</b>' + (e.cantidad ? ' (' + esc(e.cantidad) + ')' : '') + (e.tipo === 'Visto' ? ' · visto' : '') + (e.nota ? ' · ' + esc(e.nota) : '') + '</span>' +
+          '<span style="white-space:nowrap"><button class="btn ghost sm" onclick="pbEdit(\'' + e.id + '\')">✏️</button><button class="btn ghost sm" onclick="pbDel(\'' + e.id + '\')">🗑️</button></span></div>';
+      }).join('') + '</details>';
+    }
+    return h + '</div>';
+  }).join('');
+}
+function normTxt(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+function pbFind(id) { var r = null; (PB.productos || []).forEach(function (g) { g.items.forEach(function (e) { if (e.id === id) r = e; }); }); return r; }
+function pbEdit(id) { renderPB(pbFind(id)); }
+function pbAddFor(prod) { renderPB(); $('#pbP').value = prod; window.scrollTo(0, 0); $('#pbM').focus(); }
+function savePB(btn, id) {
+  busy(btn, call('savePriceNote', { id: id, producto: v('pbP'), precio: numIn(v('pbM')), tienda: v('pbT'), cantidad: v('pbC'), tipo: v('pbTi'), fecha: v('pbF'), nota: v('pbN') }))
+    .then(function (d) { PB = d; renderPB(); toast('Precio guardado ✓'); }).catch(fail);
+}
+function pbDel(id) { if (!confirm('¿Borrar este precio?')) return; call('deletePriceNote', { id: id }).then(function (d) { PB = d; renderPB(); }).catch(fail); }
+
 VIEWS.donaciones = function () {
   call('donations').then(function (d) {
     var cuentas = META.cuentas.filter(function (a) { return a.activa; });
