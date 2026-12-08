@@ -228,7 +228,15 @@ function copyText(t, el) {
 function fallbackCopy(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
 
 /** Precio en el navegador (igual que el servidor) para mostrarlo en vivo. El servidor siempre recalcula. */
-function calcPrice(cfg, categoria, weeks, earlyBird) {
+function calcPrice(cfg, categoria, weeks, earlyBird, sala) {
+  if (sala && sala.semanaEspecial && sala.precioEspecial > 0 && weeks.indexOf(sala.semanaEspecial) >= 0) {
+    var resto = weeks.filter(function (w) { return w !== sala.semanaEspecial; });
+    var b = resto.length ? calcPrice(cfg, categoria, resto, earlyBird) : { lista: 0, desc: 0 };
+    if (!b) return null;
+    var eL = sala.precioEspecial, eF = earlyBird && sala.precioEspecialEB > 0 ? sala.precioEspecialEB : eL;
+    var li = b.lista + eL, de = b.desc + Math.max(0, eL - eF);
+    return { lista: li, desc: de, final: li - de, pct: earlyBird && li ? Math.round(de * 100 / li) : 0, modalidad: weeks.length === 1 ? '1 semana' : weeks.length + ' semanas' };
+  }
   var p = cfg.precios[categoria];
   if (!p) return null;
   var total = cfg.semanas.length, n = weeks.length;

@@ -259,7 +259,15 @@ function copyText(t, el) {
 function fallbackCopy(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
 
 /** Precio en el navegador (igual que el servidor) para mostrarlo en vivo. El servidor siempre recalcula. */
-function calcPrice(cfg, categoria, weeks, earlyBird) {
+function calcPrice(cfg, categoria, weeks, earlyBird, sala) {
+  if (sala && sala.semanaEspecial && sala.precioEspecial > 0 && weeks.indexOf(sala.semanaEspecial) >= 0) {
+    var resto = weeks.filter(function (w) { return w !== sala.semanaEspecial; });
+    var b = resto.length ? calcPrice(cfg, categoria, resto, earlyBird) : { lista: 0, desc: 0 };
+    if (!b) return null;
+    var eL = sala.precioEspecial, eF = earlyBird && sala.precioEspecialEB > 0 ? sala.precioEspecialEB : eL;
+    var li = b.lista + eL, de = b.desc + Math.max(0, eL - eF);
+    return { lista: li, desc: de, final: li - de, pct: earlyBird && li ? Math.round(de * 100 / li) : 0, modalidad: weeks.length === 1 ? '1 semana' : weeks.length + ' semanas' };
+  }
   var p = cfg.precios[categoria];
   if (!p) return null;
   var total = cfg.semanas.length, n = weeks.length;
@@ -1374,9 +1382,29 @@ function renderSettings(pin) {
     return '<div class="li" style="cursor:default"><div><b>' + esc(u.nombre) + '</b> <span class="pill ' + (u.activo ? 'pri' : '') + '">' + esc(u.rolNombre) + (u.activo ? '' : ' · inactivo') + '</span><div class="small muted">' + esc(u.email) + '</div></div>' +
       '<div><button class="btn ghost sm" onclick="userForm(\'' + u.id + '\')">Editar</button><button class="btn ghost sm" onclick="resetPin(\'' + u.id + '\',\'' + esc(u.nombre) + '\')">Nuevo PIN</button></div></div>';
   }).join('') + '<div id="uform"></div><div class="actions"><button class="btn sec" onclick="userForm(\'\')">+ Agregar usuario (ej: jefa de madrijot)</button></div></div>';
+  h += '<div class="card"><h2>⭐ Semana con precio propio</h2><p class="small muted">Para una sala, una semana puede tener su propio precio (ej: la semana 1 de Kita Alef, Beis y Guimel). Esa semana se cobra con este precio y las demás semanas como siempre. Si el precio queda vacío, se cobra normal.</p>' +
+    (d.salas || []).filter(function (s) { return s.semanaEspecial || s.precioEspecial; }).map(function (s) {
+      var k = String(s.sala).replace(/[^a-zA-Z0-9]/g, '_');
+      return '<div class="kid"><b>' + esc(s.sala) + '</b><div class="grid2">' +
+        sel('Semana', 'ssW_' + k, META.semanas.map(function (w) { return [w.numero, w.nombre]; }), s.semanaEspecial || 1) +
+        fld('Precio de esa semana $', 'ssP_' + k, s.precioEspecial || '', 'inputmode="decimal" placeholder="vacío = precio normal"') +
+        fld('Precio early bird (opcional)', 'ssE_' + k, s.precioEspecialEB || '', 'inputmode="decimal"') + '</div>' +
+        '<div class="actions"><button class="btn sm" onclick="saveSalaSp(this,\'' + esc(s.sala).replace(/'/g, "\\'") + '\',\'' + k + '\')">Guardar</button></div></div>';
+    }).join('') +
+    '<div class="grid2" style="margin-top:8px">' + sel('Agregar otra sala', 'ssNew', [['', 'Elegí…']].concat((d.salas || []).filter(function (s) { return !s.semanaEspecial && !s.precioEspecial; }).map(function (s) { return [s.sala, s.sala]; })), '') +
+    '<div><label>&nbsp;</label><button class="btn ghost sm" onclick="addSalaSp()">+ Agregar</button></div></div></div>';
   h += '<div class="card"><h2>🧹 Borrar datos de prueba</h2><p class="small muted">Para limpiar lo que se cargó probando la app: familias, pagos, gastos, plata de caja chica, adelantos y donaciones. Elegís qué borrar; no se puede deshacer.</p>' +
     '<div class="actions"><button class="btn sec" onclick="openPurge()">Elegir qué borrar…</button></div><div id="purgeBox"></div></div>';
   V(h);
+}
+function saveSalaSp(btn, sala, k) {
+  var aplicar = confirm('¿Actualizar también las inscripciones de ' + sala + ' que ya están hechas?\n(Aceptar = sí · Cancelar = solo para las nuevas)');
+  busy(btn, call('saveSalaSpecial', { sala: sala, semanaEspecial: Number(v('ssW_' + k)), precioEspecial: numIn(v('ssP_' + k)), precioEspecialEB: numIn(v('ssE_' + k)), aplicar: aplicar }))
+    .then(function (d) { SET = d; loadMeta(); VIEWS.ajustes(); toast('Guardado ✓' + (aplicar ? ' · ' + d.cambiadas + ' inscripciones actualizadas' : '')); }).catch(fail);
+}
+function addSalaSp() {
+  var s = v('ssNew'); if (!s) return;
+  call('saveSalaSpecial', { sala: s, semanaEspecial: 1, precioEspecial: 0 }).then(function (d) { SET = d; VIEWS.ajustes(); }).catch(fail);
 }
 var PURGE = null;
 function openPurge(q) {
