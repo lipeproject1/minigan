@@ -1420,8 +1420,10 @@ function accRow(a, i) {
     sel('El límite es por', 'acP' + i, [['temporada', 'Temporada'], ['mensual', 'Mes'], ['anual', 'Año']], a.periodoLimite) + fld('Avisar al llegar al %', 'acW' + i, a.alertaPct, 'inputmode="numeric"') + fld('Orden', 'acO' + i, a.orden) + '</div>' +
     '<label class="chk"><input type="checkbox" id="acM' + i + '" ' + (a.mostrarPadres ? 'checked' : '') + '><span>Mostrar a los padres para transferir</span></label>' +
     '<label class="chk"><input type="checkbox" id="acV' + i + '" ' + (a.activa ? 'checked' : '') + '><span>Activa</span></label>' +
+    fld('📧 Email para el resumen diario (opcional)', 'acE' + i, a.emailInforme || '', 'type="email" placeholder="Ej: tesoreria@institucion.org"') +
+    '<p class="tiny muted">Si ponés un email, todos los días a las ' + (META.horaInforme || 21) + ' hs le llega la lista de lo que entró a esta cuenta ese día (pagos confirmados y donaciones). Si no entró nada, no se manda.</p>' +
     (a.id ? '<div class="small muted">Recibido: ' + money(a.usado) + (a.limite ? ' (' + a.pct + '%)' : '') + '</div>' : '') +
-    '<div class="actions"><button class="btn sm' + (a.id ? ' sec' : '') + '" onclick="saveAcc(this,\'' + i + '\',\'' + (a.id || '') + '\')">' + (a.id ? 'Guardar' : '+ Agregar cuenta') + '</button></div></div>';
+    '<div class="actions"><button class="btn sm' + (a.id ? ' sec' : '') + '" onclick="saveAcc(this,\'' + i + '\',\'' + (a.id || '') + '\')">' + (a.id ? 'Guardar' : '+ Agregar cuenta') + '</button>' + (a.id && a.emailInforme ? '<button class="btn ghost sm" onclick="testAccReport(this,\'' + a.id + '\')">Mandarme una prueba</button>' : '') + '</div></div>';
 }
 function savePrice(btn, i) {
   var p = SET.precios[i];
@@ -1437,9 +1439,10 @@ function delTar(rol) { if (!confirm('¿Borrar la tarifa de ' + rol + '? (no camb
 function dolarAhora(btn) { busy(btn, call('dolarAhora')).then(function (d) { SET = d; renderSettings(); toast('Dólar actualizado'); }).catch(fail); }
 function saveCfg(btn) { busy(btn, call('saveConfig', { items: SET.config.map(function (c, i) { return { clave: c.clave, valor: $('#cf' + i).value }; }) })).then(function (d) { SET = d; loadMeta(); renderSettings(); toast('Configuración guardada'); }).catch(fail); }
 function saveAcc(btn, i, id) {
-  busy(btn, call('saveAccount', { id: id, alias: v('acA' + i), titular: v('acT' + i), limite: numIn(v('acL' + i)), periodoLimite: v('acP' + i), alertaPct: numIn(v('acW' + i)), orden: numIn(v('acO' + i)), mostrarPadres: v('acM' + i), activa: v('acV' + i) }))
+  busy(btn, call('saveAccount', { id: id, alias: v('acA' + i), titular: v('acT' + i), limite: numIn(v('acL' + i)), periodoLimite: v('acP' + i), alertaPct: numIn(v('acW' + i)), orden: numIn(v('acO' + i)), mostrarPadres: v('acM' + i), activa: v('acV' + i), emailInforme: v('acE' + i) }))
     .then(function (d) { SET = d; loadMeta(); renderSettings(); toast('Cuenta guardada'); }).catch(fail);
 }
+function testAccReport(btn, id) { busy(btn, call('sendAccountReport', { id: id })).then(function (r) { toast(r.motivo, !r.enviado); }).catch(fail); }
 function userForm(id) {
   var u = SET.usuarios.filter(function (x) { return x.id === id; })[0] || { nombre: '', email: '', rol: 'jefa', activo: true };
   $('#uform').innerHTML = '<div class="card" style="background:#fbfaf6"><div class="grid2">' + fld('Nombre', 'uN', u.nombre) + fld('Email', 'uE', u.email, 'type="email"') + fld('Celular (sus hijos no pagan)', 'uC', u.celular, 'inputmode="tel"') +
