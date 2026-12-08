@@ -431,7 +431,9 @@ function kidCard(k, i) {
     (k.inscripcion ? '<div><span class="pill ok">Ya inscripto/a</span></div>' : '') + '</div>' +
     '<label class="toggle" title="Inscribir"><input type="checkbox" ' + (k.inscribir ? 'checked' : '') + ' onchange="toggleKid(' + i + ',this.checked)"><span></span></label></div>';
   if (!k.inscribir) return '<div class="kid">' + head + '<div class="small muted" style="margin-top:6px">Tocá el botón para inscribirlo/a este año.</div></div>';
-  var weeks = c.semanas.map(function (w) {
+  var sk = salaFor(c, k.grado, k.sexo), soloSem = sk && sk.semanas && sk.semanas.length ? sk.semanas : null;
+  if (soloSem) k.semanas = k.semanas.filter(function (n) { return soloSem.indexOf(n) >= 0; });
+  var weeks = c.semanas.filter(function (w) { return !soloSem || soloSem.indexOf(w.numero) >= 0; }).map(function (w) {
     var on = k.semanas.indexOf(w.numero) !== -1;
     return '<label class="chk' + (on ? ' on' : '') + '"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="toggleWeek(' + i + ',' + w.numero + ',this)"><span><b>' + esc(w.nombre) + '</b><br><span class="tiny muted">' + fdate(w.desde).substring(0, 5) + ' al ' + fdate(w.hasta).substring(0, 5) + '</span></span></label>';
   }).join('');
@@ -444,7 +446,9 @@ function kidCard(k, i) {
     f('Obra social *', 'obraSocial', 'placeholder="Si no tiene, escribí: No tiene"') + f('N° de socio *', 'nroSocio', 'placeholder="Si no tiene, escribí: -"') + '</div>' +
     f('¿Con quién se retira? *', 'retiraCon', 'placeholder="Ej: Mamá, papá o la abuela Sara"') +
     '<div><label>Alergias u observaciones</label><textarea data-k="' + i + '" data-f="alergias" oninput="kidField(this)">' + esc(k.alergias) + '</textarea></div>' +
-    '<label>Semanas * <span class="tiny muted">(marcá las que viene)</span></label><div class="weeks">' + weeks + '</div>' +
+    '<label>Semanas * <span class="tiny muted">(marcá las que viene)</span></label>' +
+    (soloSem ? '<div class="tiny" style="color:var(--pri);margin-bottom:4px">' + esc(sk.sala) + ' funciona solo ' + (soloSem.length > 1 ? 'las semanas ' : 'la semana ') + soloSem.join(' y ') + '.</div>' : '') +
+    '<div class="weeks">' + weeks + '</div>' +
     '<div class="tot" style="margin-top:10px"><div id="ks' + i + '" class="muted small"></div><div class="price" id="kp' + i + '"></div></div>' +
     (k.nuevo ? '<button class="btn ghost sm" onclick="removeKid(' + i + ')">Quitar</button>' : '') + '</div>';
 }
@@ -455,6 +459,7 @@ function syncKids() {
 function kidField(el) {
   var k = S.kids[+el.dataset.k]; k[el.dataset.f] = el.value;
   if (el.dataset.f === 'sexo') { syncKids(); if (k.grado && !salaFor(S.cfg, k.grado, k.sexo)) k.grado = ''; render(); return; }
+  if (el.dataset.f === 'grado') { syncKids(); render(); return; }
   if (el.dataset.f === 'nombre') return; updateKidTotals();
 }
 function toggleKid(i, on) { syncKids(); S.kids[i].inscribir = on; render(); }
