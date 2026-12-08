@@ -1373,6 +1373,9 @@ function renderSettings(pin) {
     '<p class="small muted">' + (String(cfgv('DolarAutomatico')).toUpperCase() === 'NO' ? 'Automático apagado: se carga a mano en Configuración (TipoCambioUSD).' :
       'Se actualiza sola cada hora con el dólar blue más bajo de dolarhoy.com.') + (cfgv('DolarActualizado') ? '<br>Última: ' + esc(cfgv('DolarActualizado')) : '') + '</p>' +
     '<div class="actions"><button class="btn sec sm" onclick="dolarAhora(this)">Actualizar ahora</button></div></div>';
+  h += '<div class="card"><h2>💵 Descuento por pagar en efectivo</h2><p class="small muted">Los padres ven en la página de pago: "si pagás en efectivo antes del … tenés un …% de descuento extra". Después de esa fecha el aviso desaparece solo. El descuento se lo das en la ficha de la familia con 🎁 Regalo.</p><div class="grid2">' +
+    fld('Antes del día', 'deH', String(cfgv('DescuentoEfectivoHasta') || '').substring(0, 10), 'type="date"') + fld('Descuento %', 'deP', cfgv('DescuentoEfectivoPct') || '5', 'inputmode="decimal"') + '</div>' +
+    '<div class="actions"><button class="btn sm" onclick="saveDescEf(this)">Guardar</button><button class="btn ghost sm" onclick="$(\'#deH\').value=\'\';saveDescEf(this)">Quitar el aviso</button></div></div>';
   h += '<div class="card"><h2>Configuración</h2>' + d.config.map(function (c, i) {
     var long = String(c.valor).length > 60 || /\n/.test(c.valor);
     return '<label>' + esc(c.clave) + '</label>' + (long ? '<textarea id="cf' + i + '" rows="5">' + esc(c.valor) + '</textarea>' : '<input id="cf' + i + '" value="' + esc(c.valor) + '">') + '<div class="tiny muted">' + esc(c.descripcion) + '</div>';
@@ -1465,6 +1468,7 @@ function saveTar(btn, i, original) {
 }
 function delTar(rol) { if (!confirm('¿Borrar la tarifa de ' + rol + '? (no cambia los sueldos ya cargados)')) return; call('saveTarifa', { original: rol, rol: rol, borrar: true }).then(function (d) { SET = d; renderSettings(); toast('Borrada'); }).catch(fail); }
 function dolarAhora(btn) { busy(btn, call('dolarAhora')).then(function (d) { SET = d; renderSettings(); toast('Dólar actualizado'); }).catch(fail); }
+function saveDescEf(btn) { busy(btn, call('saveConfig', { items: [{ clave: 'DescuentoEfectivoHasta', valor: v('deH') }, { clave: 'DescuentoEfectivoPct', valor: v('deP') || '5' }] })).then(function (d) { SET = d; renderSettings(); toast('Guardado ✓'); }).catch(fail); }
 function saveCfg(btn) { busy(btn, call('saveConfig', { items: SET.config.map(function (c, i) { return { clave: c.clave, valor: $('#cf' + i).value }; }) })).then(function (d) { SET = d; loadMeta(); renderSettings(); toast('Configuración guardada'); }).catch(fail); }
 function saveAcc(btn, i, id) {
   busy(btn, call('saveAccount', { id: id, alias: v('acA' + i), titular: v('acT' + i), limite: numIn(v('acL' + i)), periodoLimite: v('acP' + i), alertaPct: numIn(v('acW' + i)), orden: numIn(v('acO' + i)), mostrarPadres: v('acM' + i), activa: v('acV' + i), emailInforme: v('acE' + i) }))

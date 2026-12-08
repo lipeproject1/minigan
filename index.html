@@ -551,12 +551,14 @@ function estadoHtml() {
   if (s.saldo > 0) {
     var pend = s.saldo - (s.porConfirmar || 0);
     h += '<div class="card"><h2>Cómo pagar</h2>';
+    var de = S.cfg.descEfectivo;
+    if (de) h += '<div class="banner ok" style="margin-bottom:12px">💵 <b>Descuento extra:</b> si pagás <b>en efectivo antes del ' + fdate(de.hasta).substring(0, 5) + '</b>, tenés un <b>' + de.pct + '% de descuento extra</b>.</div>';
     if (r.cuenta) h += '<p class="muted small">Transferí por Mercado Pago o desde tu banco a este alias:</p><div class="row" style="align-items:center"><div class="alias">' + esc(r.cuenta.alias) + '</div>' +
       '<button class="btn sec sm" style="flex:0 0 auto" onclick="copyText(\'' + esc(r.cuenta.alias) + '\')">Copiar</button></div>' +
       (r.cuenta.titular ? '<div class="small muted">Titular: ' + esc(r.cuenta.titular) + '</div>' : '');
     else h += '<p>Comunicate con la oficina para coordinar el pago.</p>';
     if (r.instrucciones) h += '<p class="small">' + esc(r.instrucciones) + '</p>';
-    h += '<p class="small muted">También se puede pagar en efectivo en la oficina.</p>';
+    h += '<p class="small muted">También se puede pagar en efectivo en la oficina' + (de ? ' (con el ' + de.pct + '% extra hasta el ' + fdate(de.hasta).substring(0, 5) + ')' : '') + '.</p>';
     h += '<h3 style="margin-top:18px">Subir comprobante</h3>' +
       '<div class="grid2"><div><label>Monto transferido</label><input id="um" inputmode="decimal" value="' + (pend > 0 ? Math.round(pend) : '') + '"></div>' +
       '<div><label>Nombre del titular que transfirió</label><input id="ut" placeholder="Como figura en la cuenta"></div></div>' +
