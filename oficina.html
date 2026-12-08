@@ -1374,7 +1374,46 @@ function renderSettings(pin) {
     return '<div class="li" style="cursor:default"><div><b>' + esc(u.nombre) + '</b> <span class="pill ' + (u.activo ? 'pri' : '') + '">' + esc(u.rolNombre) + (u.activo ? '' : ' · inactivo') + '</span><div class="small muted">' + esc(u.email) + '</div></div>' +
       '<div><button class="btn ghost sm" onclick="userForm(\'' + u.id + '\')">Editar</button><button class="btn ghost sm" onclick="resetPin(\'' + u.id + '\',\'' + esc(u.nombre) + '\')">Nuevo PIN</button></div></div>';
   }).join('') + '<div id="uform"></div><div class="actions"><button class="btn sec" onclick="userForm(\'\')">+ Agregar usuario (ej: jefa de madrijot)</button></div></div>';
+  h += '<div class="card"><h2>🧹 Borrar datos de prueba</h2><p class="small muted">Para limpiar lo que se cargó probando la app: familias, pagos, gastos, plata de caja chica, adelantos y donaciones. Elegís qué borrar; no se puede deshacer.</p>' +
+    '<div class="actions"><button class="btn sec" onclick="openPurge()">Elegir qué borrar…</button></div><div id="purgeBox"></div></div>';
   V(h);
+}
+var PURGE = null;
+function openPurge(q) {
+  call('testDataList', { q: q || '' }).then(function (d) { PURGE = d; renderPurge(q || ''); }).catch(fail);
+}
+function renderPurge(q) {
+  var d = PURGE;
+  var row = function (k, x, txt) { return '<label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin:4px 0"><input type="checkbox" data-k="' + k + '" value="' + esc(x.id) + '"><span class="small">' + txt + '</span></label>'; };
+  var grp = function (k, title, items, fmt) {
+    return '<div class="sect">' + title + ' (' + items.length + ')' + (items.length ? ' <button class="btn ghost sm" onclick="purgeAll(\'' + k + '\')">marcar todo</button>' : '') + '</div>' +
+      (items.length ? items.map(function (x) { return row(k, x, fmt(x)); }).join('') : '<p class="tiny muted">Nada</p>');
+  };
+  var h = '<div class="sect">Familias</div><div class="grid2"><div><input id="pgQ" placeholder="Buscar familia por apellido…" value="' + esc(q) + '"></div><div><button class="btn ghost sm" onclick="openPurge(v(\'pgQ\'))">Buscar</button></div></div>' +
+    '<p class="tiny muted">' + (q ? 'Resultado de la búsqueda.' : 'Se muestran las cargadas en las últimas semanas (no las importadas de las listas).') + ' Al borrar una familia se borran también sus chicos, inscripciones y pagos.</p>' +
+    (d.familias.length ? d.familias.map(function (f) { return row('familias', f, '<b>' + esc(f.apellido) + '</b> · ' + esc(f.chicos || 'sin chicos') + ' · ' + (f.inscriptos ? f.inscriptos + ' inscripto(s)' : 'sin inscribir') + (f.pagos ? ' · pagó ' + money(f.pagos) : '') + '<br><span class="tiny muted">' + esc(f.email || '') + ' · ' + esc(f.origen || '') + ' · ' + fdate(f.creado) + '</span>'); }).join('') : '<p class="tiny muted">No hay</p>') +
+    grp('pagos', 'Pagos de familias', d.pagos, function (x) { return fdate(x.fecha) + ' · <b>' + money(x.monto) + '</b> · ' + esc(x.familia) + ' · ' + esc(x.metodo) + ' · ' + esc(x.estado); }) +
+    grp('gastos', 'Gastos', d.gastos, function (x) { return fdate(x.fecha) + ' · <b>' + money(x.monto) + '</b> · ' + esc(x.lugar) + ' · ' + esc(x.metodo) + ' · ' + esc(x.cargadoPor); }) +
+    grp('caja', 'Plata entregada a caja chica', d.caja, function (x) { return fdate(x.fecha) + ' · <b>' + money(x.monto) + '</b> · a ' + esc(x.entregadoA) + (x.nota ? ' · ' + esc(x.nota) : ''); }) +
+    grp('adelantos', 'Plata dada para compras', d.adelantos, function (x) { return fdate(x.fecha) + ' · <b>' + money(x.monto) + '</b> · ' + esc(x.entregadoA) + ' · ' + esc(x.estado); }) +
+    grp('donaciones', 'Donaciones', d.donaciones, function (x) { return fdate(x.fecha) + ' · <b>' + money(x.monto) + '</b> · ' + esc(x.donante); }) +
+    '<div class="card" style="background:#fff4f2;margin-top:12px">' + fld('Para confirmar escribí BORRAR', 'pgOk', '', 'autocomplete="off"') +
+    '<div class="actions"><button class="btn" style="background:var(--bad);color:#fff" onclick="doPurge(this)">Borrar lo marcado</button></div></div>';
+  $('#purgeBox').innerHTML = h;
+}
+function purgeAll(k) { document.querySelectorAll('#purgeBox input[data-k="' + k + '"]').forEach(function (c) { c.checked = true; }); }
+function doPurge(btn) {
+  var sel = { familias: [], pagos: [], gastos: [], caja: [], adelantos: [], donaciones: [] }, n = 0;
+  document.querySelectorAll('#purgeBox input[data-k]:checked').forEach(function (c) { sel[c.getAttribute('data-k')].push(c.value); n++; });
+  if (!n) return toast('No marcaste nada', true);
+  sel.confirmar = v('pgOk');
+  if (!confirm('¿Borrar ' + n + ' cosa(s)? No se puede deshacer.')) return;
+  busy(btn, call('purgeTestData', sel)).then(function (d) {
+    var b = d.borrados, parts = [];
+    ['familias', 'pagos', 'gastos', 'caja', 'adelantos', 'donaciones'].forEach(function (k) { if (b[k]) parts.push(b[k] + ' ' + (k === 'caja' ? 'de caja chica' : k)); });
+    toast('Borrado ✓ ' + parts.join(', '));
+    PURGE = d; renderPurge('');
+  }).catch(fail);
 }
 function accRow(a, i) {
   return '<div class="kid"><div class="grid2">' + fld('Alias', 'acA' + i, a.alias) + fld('Titular', 'acT' + i, a.titular) + fld('Límite ($, 0 = sin límite)', 'acL' + i, a.limite, 'inputmode="decimal"') +
