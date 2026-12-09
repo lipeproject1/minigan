@@ -447,10 +447,23 @@ function kidCard(k, i) {
   if (!k.inscribir) return '<div class="kid">' + head + '<div class="small muted" style="margin-top:6px">Tocá el botón para inscribirlo/a este año.</div></div>';
   var sk = salaFor(c, k.grado, k.sexo), soloSem = sk && sk.semanas && sk.semanas.length ? sk.semanas : null;
   if (soloSem) k.semanas = k.semanas.filter(function (n) { return soloSem.indexOf(n) >= 0; });
-  var weeks = c.semanas.filter(function (w) { return !soloSem || soloSem.indexOf(w.numero) >= 0; }).map(function (w) {
+  var wbox = function (w) {
     var on = k.semanas.indexOf(w.numero) !== -1;
     return '<label class="chk' + (on ? ' on' : '') + '"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="toggleWeek(' + i + ',' + w.numero + ',this)"><span><b>' + esc(w.nombre) + '</b><br><span class="tiny muted">' + fdate(w.desde).substring(0, 5) + ' al ' + fdate(w.hasta).substring(0, 5) + '</span></span></label>';
-  }).join('');
+  };
+  var visibles = c.semanas.filter(function (w) { return !soloSem || soloSem.indexOf(w.numero) >= 0; });
+  var esp = sk && sk.semanaEspecial && sk.precioEspecial > 0 ? sk.semanaEspecial : 0;
+  var weeksHtml;
+  if (esp) {
+    // primero las semanas comunes; abajo, en otro recuadro, la semana opcional con su precio
+    var comunes = visibles.filter(function (w) { return w.numero !== esp; }), opc = visibles.filter(function (w) { return w.numero === esp; });
+    var ebOn = c.earlyBirdActivo && sk.precioEspecialEB > 0;
+    weeksHtml = (comunes.length ? '<div class="card" style="padding:12px;margin:6px 0"><b>' + esc(sk.categoria) + ' — semana' + (comunes.length > 1 ? 's ' : ' ') + listaY(comunes.map(function (w) { return w.numero; })) + '</b>' +
+        '<div class="weeks" style="margin-top:8px">' + comunes.map(wbox).join('') + '</div></div>' : '') +
+      (opc.length ? '<div class="card" style="padding:12px;margin:6px 0;border:2px dashed var(--acc,#e0a526)"><b>Opcional: primera semana para 1° a 3° grado</b>' +
+        '<div class="small" style="margin-top:2px">Costo ' + money(sk.precioEspecial) + (ebOn ? ' o <b style="color:var(--ok)">15% off ' + money(sk.precioEspecialEB) + '</b> (early bird)' : '') + '</div>' +
+        '<div class="weeks" style="margin-top:8px">' + opc.map(wbox).join('') + '</div></div>' : '');
+  } else weeksHtml = '<div class="weeks">' + visibles.map(wbox).join('') + '</div>';
   var f = function (label, key, extra) { return '<div><label>' + label + '</label><input data-k="' + i + '" data-f="' + key + '" value="' + esc(k[key]) + '" ' + (extra || '') + ' oninput="kidField(this)"></div>'; };
   return '<div class="kid on">' + head +
     '<div class="grid2">' + f('Nombre *', 'nombre') + f('Apellido', 'apellido') +
@@ -461,12 +474,13 @@ function kidCard(k, i) {
     f('¿Con quién se retira? *', 'retiraCon', 'placeholder="Ej: Mamá, papá o la abuela Sara"') +
     '<div><label>Alergias u observaciones</label><textarea data-k="' + i + '" data-f="alergias" oninput="kidField(this)">' + esc(k.alergias) + '</textarea></div>' +
     '<label>Semanas * <span class="tiny muted">(marcá las que viene)</span></label>' +
-    (soloSem ? '<div class="tiny" style="color:var(--pri);margin-bottom:4px">' + esc(sk.sala) + ' funciona solo ' + (soloSem.length > 1 ? 'las semanas ' : 'la semana ') + soloSem.join(' y ') + '.</div>' : '') +
-    '<div class="weeks">' + weeks + '</div>' +
+    (soloSem && !esp ? '<div class="tiny" style="color:var(--pri);margin-bottom:4px">' + esc(sk.sala) + ' funciona solo ' + (soloSem.length > 1 ? 'las semanas ' : 'la semana ') + soloSem.join(' y ') + '.</div>' : '') +
+    weeksHtml +
     '<div class="tot" style="margin-top:10px"><div id="ks' + i + '" class="muted small"></div><div class="price" id="kp' + i + '"></div></div>' +
     (k.nuevo ? '<button class="btn ghost sm" onclick="removeKid(' + i + ')">Quitar</button>' : '') + '</div>';
 }
 
+function listaY(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : String(a[0]); }
 function syncKids() {
   $$('[data-k]').forEach(function (el) { var k = S.kids[+el.dataset.k]; if (k) k[el.dataset.f] = el.value; });
 }
