@@ -553,6 +553,7 @@ function renderFamily() {
         (o.chicos ? ' · chicos: ' + esc(o.chicos) : '') + (o.email ? ' · ' + esc(o.email) : '') +
         ' <button class="btn sm" style="margin-left:6px" onclick="mergeFam(this,\'' + o.id + '\')">Unir acá</button></div>';
     }).join('') +
+    (d.pagaEfectivo && s.saldo > 0 ? '<div class="banner info">💵 La familia avisó (' + fdate(d.pagaEfectivo) + ') que va a pagar <b>en efectivo</b> en la oficina.</div>' : '') +
     '<div class="kv"><b>Mamá</b><span>' + esc(f.nombreMama) + ' · <a href="tel:' + esc(f.celMama) + '">' + esc(f.celMama) + '</a>' + wa(f.celMama) + '</span>' +
     '<b>Papá</b><span>' + esc(f.nombrePapa) + ' · <a href="tel:' + esc(f.celPapa) + '">' + esc(f.celPapa) + '</a>' + wa(f.celPapa) + '</span>' +
     '<b>Email</b><span>' + (f.email ? esc(f.email) + (f.emailsExtra ? '<br><span class="small muted">también: ' + esc(f.emailsExtra) + '</span>' : '') : '<span class="pill warn">sin email: no le llega el carnet</span>') + '</span>' +

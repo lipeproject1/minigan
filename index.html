@@ -548,8 +548,8 @@ function submitReg(btn) {
 
 function estadoHtml() {
   var r = S.estado, s = r.saldo || {}, h = stepsBar(4);
-  if (S.justDone) h += '<div class="banner ok">✅ ¡Inscripción recibida! Te mandamos un mail con el detalle.</div>';
   var ins = (r.chicos || []).filter(function (k) { return k.inscripcion; });
+  h += estadoPasos(r, s, ins);
   h += '<div class="card"><h2>Familia ' + esc(r.familia.apellido) + '</h2>';
   ins.forEach(function (k) {
     h += '<div class="tot"><div><b>' + esc(k.nombre) + '</b><div class="small muted">' + esc(k.inscripcion.sala) + ' · ' + esc(k.inscripcion.modalidad) + '</div></div>' +
@@ -564,13 +564,9 @@ function estadoHtml() {
   if (s.porConfirmar) h += '<div class="tot"><div>Comprobantes en revisión</div><div class="price" style="color:var(--warn)">' + money(s.porConfirmar) + '</div></div>';
   h += '<div class="tot big"><div>' + (s.saldo > 0 ? 'Falta pagar' : 'Saldo') + '</div><div style="color:' + (s.saldo > 0 ? 'var(--bad)' : 'var(--ok)') + '">' + money(Math.max(0, s.saldo)) + '</div></div></div>';
 
-  var carnet = ins.length && ins.every(function (k) { return k.inscripcion.carnet; });
-  if (carnet) h += '<div class="banner ok">🎟️ El carnet ya fue enviado a tu email. ¡Nos vemos el primer día!</div>';
-  else if (s.saldo <= 0 && ins.length) h += '<div class="banner ok">¡Pago completo! El carnet te llega por mail.</div>';
-
   if (s.saldo > 0) {
     var pend = s.saldo - (s.porConfirmar || 0);
-    h += '<div class="card"><h2>Cómo pagar</h2>';
+    h += '<div class="card" id="comoPagar"><h2>Cómo pagar</h2>';
     var de = S.cfg.descEfectivo;
     if (de) h += '<div class="banner ok" style="margin-bottom:12px">💵 <b>Descuento extra:</b> si pagás <b>en efectivo antes del ' + fdate(de.hasta).substring(0, 5) + '</b>, tenés un <b>' + de.pct + '% de descuento extra</b>.</div>';
     if (r.cuenta) h += '<p class="muted small">Transferí por Mercado Pago o desde tu banco a este alias:</p><div class="row" style="align-items:center"><div class="alias">' + esc(r.cuenta.alias) + '</div>' +
@@ -578,8 +574,12 @@ function estadoHtml() {
       (r.cuenta.titular ? '<div class="small muted">Titular: ' + esc(r.cuenta.titular) + '</div>' : '');
     else h += '<p>Comunicate con la oficina para coordinar el pago.</p>';
     if (r.instrucciones) h += '<p class="small">' + esc(r.instrucciones) + '</p>';
-    h += '<p class="small muted">También se puede pagar en efectivo en la oficina' + (de ? ' (con el ' + de.pct + '% extra hasta el ' + fdate(de.hasta).substring(0, 5) + ')' : '') + '.</p>';
-    h += '<h3 style="margin-top:18px">Subir comprobante</h3>' +
+    h += '<div class="card" style="background:#fbfaf6;margin:14px 0;padding:12px"><b>💵 ¿Preferís pagar en efectivo?</b>' +
+      (r.pagaEfectivo ? '<p class="small" style="margin:6px 0">✅ Ya nos avisaste que pagás en efectivo. ' + esc(r.pagoEfectivoTexto || 'Acercate a la oficina para pagar.') + ' Cuando pagues, se completa la inscripción y te mandamos el carnet.</p>' +
+        '<button class="btn ghost sm" onclick="cashIntent(this,true)">Mejor voy a transferir</button>'
+      : '<p class="small muted" style="margin:6px 0">Se paga en la oficina' + (de ? ' (con el ' + de.pct + '% extra antes del ' + fdate(de.hasta).substring(0, 5) + ')' : '') + '. Avisanos y listo, no hace falta subir nada.</p>' +
+        '<button class="btn sec block" onclick="cashIntent(this,false)">Voy a pagar en efectivo</button>') + '</div>';
+    h += '<h3 style="margin-top:18px">¿Pagaste por transferencia? Subí el comprobante</h3>' +
       '<div class="grid2"><div><label>Monto transferido</label><input id="um" inputmode="decimal" value="' + (pend > 0 ? Math.round(pend) : '') + '"></div>' +
       '<div><label>Nombre del titular que transfirió</label><input id="ut" placeholder="Como figura en la cuenta"></div></div>' +
       '<label>Foto o PDF del comprobante</label><input id="uf" type="file" accept="image/*,application/pdf">' +
@@ -589,6 +589,36 @@ function estadoHtml() {
   return h;
 }
 
+/** Recuadro arriba de todo: qué ya está hecho y qué falta (para que los padres sepan que la inscripción llegó). */
+function estadoPasos(r, s, ins) {
+  var nombres = ins.map(function (k) { return k.nombre; });
+  var carnet = ins.length && ins.every(function (k) { return k.inscripcion.carnet; });
+  var pagoOk = ins.length && s.saldo <= 0;
+  var paso = function (ok, wait, titulo, txt) {
+    return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eee">' +
+      '<div style="font-size:22px;line-height:1;width:28px;text-align:center' + (ok || wait ? '' : ';opacity:.45') + '">' + (ok ? '✅' : wait ? '⏳' : '🔜') + '</div><div><b>' + titulo + '</b><div class="small muted">' + txt + '</div></div></div>';
+  };
+  var pagoTxt = pagoOk ? (s.total > 0 ? 'Recibimos el pago completo. ¡Gracias!' : 'No tenés nada para pagar.')
+    : s.porConfirmar ? 'Recibimos tu comprobante. Lo estamos revisando.' + (s.saldo - s.porConfirmar > 0 ? ' Falta ' + money(s.saldo - s.porConfirmar) + '.' : '')
+    : r.pagaEfectivo ? 'Nos avisaste que pagás en efectivo. ' + esc(r.pagoEfectivoTexto || '')
+    : 'Falta pagar ' + money(s.saldo) + '. Más abajo te explicamos cómo.';
+  var h = '<div class="card" style="border:2px solid var(--ok);' + (S.justDone ? 'background:#effaf3' : '') + '">' +
+    (S.justDone ? '<h2 style="color:var(--ok);margin-bottom:4px">🎉 ¡Recibimos la inscripción!</h2><p style="margin:0 0 8px">Los datos de <b>' + esc(nombres.length ? listaY(nombres) : '') + '</b> quedaron guardados. Te mandamos un mail con el detalle.</p>'
+      : '<h2 style="margin-bottom:6px">Estado de la inscripción</h2>') +
+    paso(true, false, '1. Inscripción recibida', 'Ya tenemos todos los datos' + (nombres.length ? ' de ' + esc(listaY(nombres)) : '') + '.') +
+    paso(pagoOk, !pagoOk, '2. Pago', pagoTxt) +
+    paso(carnet, pagoOk && !carnet, '3. Carnet', carnet ? 'Ya te lo mandamos por mail. ¡Nos vemos el primer día!' : pagoOk ? 'Te lo mandamos por mail en estos días.' : 'Te lo mandamos por mail cuando se complete el pago.') +
+    (!pagoOk ? '<p class="small" style="margin:8px 0 0"><b>La inscripción se completa cuando recibimos el pago.</b></p>' : '') +
+    '</div>';
+  return h;
+}
+function cashIntent(btn, cancelar) {
+  busy(btn, server('pub', ['cashIntent', { token: S.token, cancelar: cancelar }])).then(function (r) {
+    loadFamily(r); render();
+    toast(cancelar ? 'Listo, subí el comprobante cuando transfieras.' : '¡Anotado! Te esperamos en la oficina.');
+    window.scrollTo(0, 0);
+  }).catch(function (e) { toast(e.message, true); });
+}
 function editAgain() { S.justDone = false; S.acepta = false; if (!S.kids.some(function (k) { return !k.inscribir; })) S.kids.push(blankKid()); go('familia'); }
 
 function upload(btn) {
