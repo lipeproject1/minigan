@@ -669,7 +669,7 @@ function saveEnroll(btn, i) {
     chicos: [{ id: k.id || '', nombre: v('kN'), apellido: v('kA'), sexo: v('kS'), grado: v('kG'), sala: v('kSala'), alergias: v('kAl'), obraSocial: v('kOs'), nroSocio: v('kNs'),
       retiraCon: v('kRe'), fechaNac: v('kFn'), inscribir: true, semanas: weeksOf('kW') }] };
   if (eb === 'si') p.earlyBird = true; if (eb === 'no') p.earlyBird = false;
-  busy(btn, call('register', p)).then(function (d) { famRefresh(d); toast('Inscripción guardada' + (d.mailEnviado ? ' · mail enviado' : '')); carnetToast(d.carnet); }).catch(fail);
+  busy(btn, call('register', p)).then(function (d) { famRefresh(d); toast('Inscripción guardada' + (d.mailEnviado ? ' · mail enviado' : '')); carnetToast(d.carnet); if ((d.avisos || []).length) setTimeout(function () { alert('Ojo:\n' + d.avisos.join('\n')); }, 300); }).catch(fail);
 }
 function famPayload() { var f = FAM.familia; return { apellido: f.apellido, nombreMama: f.nombreMama, nombrePapa: f.nombrePapa, celMama: f.celMama, celPapa: f.celPapa, telCasa: f.telCasa, telEmergencia: f.telEmergencia, direccion: f.direccion, email: f.email }; }
 function setEnroll(id, estado) {
@@ -830,6 +830,7 @@ function niSave(btn) {
   var eb = v('nEb'); if (eb === 'si') p.earlyBird = true; if (eb === 'no') p.earlyBird = false;
   busy(btn, call('register', p)).then(function (d) {
     toast('¡Inscripción guardada!' + (d.mailEnviado ? ' Mail enviado.' : ''));
+    if ((d.avisos || []).length) setTimeout(function () { alert('Ojo:\n' + d.avisos.join('\n')); }, 300);
     VIEWS.nueva(); FAM = d; openModal(''); renderFamily(); if (!(d.saldo && d.saldo.saldo <= 0)) payForm();
     carnetToast(d.carnet);
   }).catch(fail);
