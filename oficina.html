@@ -428,6 +428,30 @@ function accBar(a) {
 function gradoOpts() { return [['', 'Elegí…']].concat(META.grados.map(function (g) { return [g.grado, g.grado]; })); }
 function salaOpts() { return [['', 'Automática (según grado)']].concat(META.salas.map(function (s) { return [s.sala, s.sala]; })); }
 
+/* ---------- Carnets para mandar (la oficina aprieta el botón) ---------- */
+var CARNETS = [];
+function loadCarnets() { call('carnetsPendientes').then(function (l) { CARNETS = l; renderCarnets(); }).catch(function () {}); }
+function renderCarnets() {
+  var box = $('#carnetsBox'); if (!box) return;
+  if (!CARNETS.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="card" style="border:2px solid var(--acc,#e0a526)"><h2>🎟️ Carnets para mandar (' + CARNETS.length + ')</h2>' +
+    '<p class="small muted">Estas familias ya pagaron todo (y el pago está revisado), tienen plan de pagos aprobado o son del staff. El carnet sale solo cuando apretás el botón.</p>' +
+    CARNETS.map(function (c) {
+      return '<div class="tot" style="align-items:center"><div><b>' + esc(c.apellido) + '</b> <span class="small muted">' + esc(c.chicos) + (c.staff ? ' · staff' : '') + (c.plan ? ' · plan de pagos' : '') + '</span>' +
+        '<div class="tiny muted">' + esc(c.email || 'sin email') + '</div></div><button class="btn sm" onclick="sendOneCarnet(this,\'' + c.familiaId + '\')">Mandar</button></div>';
+    }).join('') +
+    (CARNETS.length > 1 ? '<div class="actions"><button class="btn acc" onclick="sendAllCarnets(this)">Mandar los ' + CARNETS.length + ' carnets</button></div>' : '') + '</div>';
+}
+function sendOneCarnet(btn, fid) {
+  busy(btn, call('sendCarnetsListos', { familias: [fid] })).then(function (r) { CARNETS = r.pendientes; renderCarnets(); toast(r.enviados ? '🎟️ Carnet enviado' : (r.errores[0] || 'No se pudo'), !r.enviados); }).catch(fail);
+}
+function sendAllCarnets(btn) {
+  if (!confirm('¿Mandar el carnet a las ' + CARNETS.length + ' familias?')) return;
+  busy(btn, call('sendCarnetsListos', { familias: CARNETS.map(function (c) { return c.familiaId; }) })).then(function (r) {
+    CARNETS = r.pendientes; renderCarnets(); toast('🎟️ ' + r.enviados + ' carnets enviados' + (r.errores.length ? ' · ' + r.errores.length + ' con problemas' : ''), !!r.errores.length);
+  }).catch(fail);
+}
+
 // ================================================================ VISTAS
 var VIEWS = {};
 
@@ -444,7 +468,8 @@ VIEWS.inicio = function () {
     if (USER.rol === 'secretaria' && d.consultasAbiertas) h += '<div class="banner warn">❓ Baila te dejó ' + d.consultasAbiertas + (d.consultasAbiertas === 1 ? ' consulta' : ' consultas') + ' sobre pagos. <a href="#" onclick="checkQuestions();return false">Responder</a></div>';
     if (USER.rol === 'directora' && (d.porRevisar || d.respuestasNuevas)) h += '<div class="banner info">🔎 ' + (d.porRevisar ? d.porRevisar + ' pagos para revisar' : '') + (d.porRevisar && d.respuestasNuevas ? ' · ' : '') + (d.respuestasNuevas ? d.respuestasNuevas + ' respuestas de la secretaria' : '') + ' → <a href="#" onclick="show(\'revisar\');return false">Revisar pagos</a></div>';
     h += '<div class="actions"><button class="btn acc" onclick="show(\'nueva\')">+ Inscribir familia</button><button class="btn sec" onclick="show(\'familias\')">Buscar familia / cobrar</button>' +
-      (d.porConfirmar ? '<button class="btn" onclick="show(\'pagos\')">' + d.porConfirmar + ' comprobantes por confirmar</button>' : '') + '</div>';
+      (d.porConfirmar ? '<button class="btn" onclick="show(\'pagos\')">' + d.porConfirmar + ' comprobantes por confirmar</button>' : '') + '</div>' +
+      '<div id="carnetsBox"></div>';
     h += '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.chicos + '</b><span>chicos inscriptos</span></div><div class="stat"><b>' + d.familias + '</b><span>familias</span></div>' +
       '<div class="stat"><b style="color:var(--ok)">' + d.pagaron + '</b><span>pagaron todo</span></div><div class="stat"><b style="color:var(--bad)">' + d.deben + '</b><span>deben</span></div>' +
       '<div class="stat"><b>' + d.carnetsEnviados + '</b><span>carnets enviados</span></div><div class="stat"><b>' + d.madrijotNuevas + '</b><span>madrijot nuevas</span></div></div>';
@@ -459,6 +484,7 @@ VIEWS.inicio = function () {
     h += '<div class="card"><h2>Chicos por sala</h2>' + d.porSala.map(function (s) { return '<div class="tot"><div>' + esc(s.sala) + '</div><div class="price">' + s.n + '</div></div>'; }).join('') +
       '<p class="small muted">Early bird: ' + (d.earlyBirdActivo ? '<b style="color:var(--ok)">activo hasta el ' + fdate(d.earlyBirdHasta) + '</b>' : 'terminado') + '</p></div>';
     V(h);
+    if (USER.rol !== 'jefa') loadCarnets();
   }).catch(fail);
 };
 
@@ -1176,7 +1202,7 @@ function renderReview() {
   });
   V(h);
 }
-function revOk(ids) { call('markReviewed', { ids: ids }).then(function (d) { REV = d; renderReview(); toast((ids.length > 1 ? ids.length + ' pagos marcados OK' : 'Marcado OK ✓') + ((d.carnets || []).length ? ' · 🎟️ carnet enviado: ' + d.carnets.join(', ') : '')); }).catch(fail); }
+function revOk(ids) { call('markReviewed', { ids: ids }).then(function (d) { REV = d; renderReview(); toast((ids.length > 1 ? ids.length + ' pagos marcados OK' : 'Marcado OK ✓') + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') + ' (en Inicio → Carnets para mandar)' : '')); }).catch(fail); }
 function findPay(id) {
   var all = [];
   REV.dias.forEach(function (d) { all = all.concat(d.pagos); });
