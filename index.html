@@ -293,8 +293,7 @@ function render() {
     $('#app').innerHTML = '<div class="card"><h2>La inscripción online está cerrada</h2><p>Comunicate con la oficina de la colonia.</p></div>'; return;
   }
   if (S.step === 'email') {
-    h += c.earlyBirdActivo ? '<div class="banner ok">🎉 ¡Early bird! Inscribiéndote hasta el ' + fdate(c.earlyBirdHasta) + ' tenés descuento' +
-      (c.earlyBirdPagoHasta ? ' (pagando el total antes del ' + fdate(c.earlyBirdPagoHasta) + ')' : '') + '.</div>' : '';
+    h += c.earlyBirdActivo ? '<div class="banner ok">🎉 ¡Early bird! ' + ebTexto(c) + '</div>' : '';
     h += '<div class="card"><h2>¡Hola! 👋</h2><p class="muted">Escribí tu email. Te mandamos un código para entrar. ' +
       'Si ya inscribiste chicos otros años o tenés otro hijo inscripto, vas a ver los datos de la familia ya cargados.</p>' +
       '<label>Tu email</label><input id="em" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com" value="' + esc(S.email) + '">' +
@@ -321,7 +320,7 @@ function render() {
       '<div id="er" class="err"></div><div class="actions"><button class="btn block" onclick="nextFam()">Siguiente: los chicos →</button></div></div>';
   } else if (S.step === 'chicos') {
     h += stepsBar(2) + '<h2 style="margin-top:14px">¿A quién inscribís?</h2>';
-    if (c.earlyBirdActivo) h += '<div class="banner ok">Early bird activo hasta el ' + fdate(c.earlyBirdHasta) + '.</div>';
+    if (c.earlyBirdActivo) h += '<div class="banner ok">🎉 Early bird: ' + ebTexto(c) + '</div>';
     S.kids.forEach(function (k, i) { h += kidCard(k, i); });
     h += '<button class="btn sec block" onclick="addKid()">+ Agregar otro hijo/a</button>' +
       '<div class="card"><div id="kt"></div><div id="er" class="err"></div><div class="actions">' +
@@ -348,6 +347,8 @@ function render() {
   } else if (S.step === 'estado') {
     h += estadoHtml();
   }
+  // leyenda en las páginas con precios, descuentos y pagos
+  if (c.leyenda && ['email', 'chicos', 'resumen', 'estado'].indexOf(S.step) >= 0) h += '<p class="center small" style="margin:14px 8px 24px;color:#5b6b62;font-style:italic">' + esc(c.leyenda) + '</p>';
   $('#app').innerHTML = h;
   if (S.step === 'chicos') updateKidTotals();
   var first = $('#app input:not([disabled])'); if (first && (S.step === 'email' || S.step === 'code')) first.focus();
@@ -357,6 +358,11 @@ function inp(label, key, val, extra) {
   return '<div><label>' + esc(label) + '</label><input data-f="' + key + '" value="' + esc(val) + '" ' + (extra || '') + ' oninput="S.fam[this.dataset.f]=this.value"></div>';
 }
 
+/** "Inscribiéndote y pagando antes del 21/12 tenés 15% de descuento." */
+function ebTexto(c) {
+  var hasta = c.earlyBirdPagoHasta || c.earlyBirdHasta;
+  return (c.earlyBirdPagoHasta ? 'Inscribiéndote y pagando antes del ' : 'Inscribiéndote hasta el ') + fdate(hasta).substring(0, 5) + ' tenés ' + (c.ebPctTexto ? c.ebPctTexto + '% de ' : '') + 'descuento.';
+}
 function contactCard() {
   var w = S.cfg.whatsapp;
   return (w ? '<p class="center small muted">¿Dudas? <a href="https://wa.me/' + esc(String(w).replace(/\D/g, '')) + '" target="_blank">Escribinos por WhatsApp</a></p>' : '') +
