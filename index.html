@@ -315,7 +315,7 @@ function render() {
       '<div class="grid2">' + inp('Apellido de la familia *', 'apellido', f.apellido) + inp('Email', '', S.email, 'disabled') +
       inp('Nombre de la mamá *', 'nombreMama', f.nombreMama) + inp('Celular de la mamá *', 'celMama', f.celMama, 'inputmode="tel"') +
       inp('Nombre del papá *', 'nombrePapa', f.nombrePapa) + inp('Celular del papá *', 'celPapa', f.celPapa, 'inputmode="tel"') +
-      inp('Teléfono de casa', 'telCasa', f.telCasa, 'inputmode="tel"') + inp('Teléfono en caso de emergencia *', 'telEmergencia', f.telEmergencia, 'inputmode="tel" placeholder="Nombre y teléfono"') +
+      inp('Teléfono de casa', 'telCasa', f.telCasa, 'inputmode="tel"') + inp('Contacto de emergencia: nombre *', 'nombreEmergencia', f.nombreEmergencia, 'placeholder="Ej: Rivka Cohen (abuela)"') + inp('Contacto de emergencia: teléfono *', 'telEmergencia', f.telEmergencia, 'inputmode="tel"') +
       '</div>' + inp('Dirección', 'direccion', f.direccion) +
       '<div id="er" class="err"></div><div class="actions"><button class="btn block" onclick="nextFam()">Siguiente: los chicos →</button></div></div>';
   } else if (S.step === 'chicos') {
@@ -412,6 +412,7 @@ function nextFam() {
   if (String(f.celMama || '').replace(/\D/g, '').length < 8) miss.push('celular de la mamá');
   if (!String(f.nombrePapa || '').trim()) miss.push('nombre del papá');
   if (String(f.celPapa || '').replace(/\D/g, '').length < 8) miss.push('celular del papá');
+  if (!String(f.nombreEmergencia || '').trim()) miss.push('nombre del contacto de emergencia');
   if (!String(f.telEmergencia || '').trim()) miss.push('teléfono de emergencia');
   if (miss.length) { $('#er').textContent = 'Falta: ' + miss.join(', ') + '.'; return; }
   S.kids.forEach(function (k) { if (!k.apellido) k.apellido = f.apellido; });

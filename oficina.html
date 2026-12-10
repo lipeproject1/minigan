@@ -557,7 +557,7 @@ function renderFamily() {
     '<div class="kv"><b>Mamá</b><span>' + esc(f.nombreMama) + ' · <a href="tel:' + esc(f.celMama) + '">' + esc(f.celMama) + '</a>' + wa(f.celMama) + '</span>' +
     '<b>Papá</b><span>' + esc(f.nombrePapa) + ' · <a href="tel:' + esc(f.celPapa) + '">' + esc(f.celPapa) + '</a>' + wa(f.celPapa) + '</span>' +
     '<b>Email</b><span>' + (f.email ? esc(f.email) + (f.emailsExtra ? '<br><span class="small muted">también: ' + esc(f.emailsExtra) + '</span>' : '') : '<span class="pill warn">sin email: no le llega el carnet</span>') + '</span>' +
-    (f.telCasa ? '<b>Casa</b><span>' + esc(f.telCasa) + '</span>' : '') + (f.telEmergencia ? '<b>Emergencia</b><span>' + esc(f.telEmergencia) + '</span>' : '') +
+    (f.telCasa ? '<b>Casa</b><span>' + esc(f.telCasa) + '</span>' : '') + (f.telEmergencia || f.nombreEmergencia ? '<b>Emergencia</b><span>' + esc([f.nombreEmergencia, f.telEmergencia].filter(Boolean).join(' · ')) + '</span>' : '') +
     (f.notas ? '<b>Notas</b><span>' + esc(f.notas) + '</span>' : '') + '</div>' +
     '<div class="actions"><button class="btn sec sm" onclick="editFamily()">Editar datos</button><button class="btn ghost sm" onclick="mergePick()">Unir con otra ficha…</button></div><div id="mpick"></div>';
 
@@ -638,14 +638,14 @@ function editFamily() {
   var f = FAM.familia;
   mbody('<h2>Editar ' + esc(f.apellido) + '</h2><div class="grid2">' + fld('Apellido', 'eAp', f.apellido) + fld('Email', 'eEm', f.email, 'type="email"') +
     fld('Nombre mamá', 'eNm', f.nombreMama) + fld('Celular mamá', 'eCm', f.celMama) + fld('Nombre papá', 'eNp', f.nombrePapa) + fld('Celular papá', 'eCp', f.celPapa) +
-    fld('Teléfono casa', 'eTc', f.telCasa) + fld('Emergencia', 'eTe', f.telEmergencia) + '</div>' + fld('Dirección', 'eDi', f.direccion) +
+    fld('Teléfono casa', 'eTc', f.telCasa) + fld('Emergencia: nombre', 'eNe', f.nombreEmergencia) + fld('Emergencia: teléfono', 'eTe', f.telEmergencia) + '</div>' + fld('Dirección', 'eDi', f.direccion) +
     '<label>Notas internas</label><textarea id="eNo">' + esc(f.notas) + '</textarea>' +
     '<label class="chk' + (String(f.staff) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="eSt" ' + (String(f.staff) === 'SI' ? 'checked' : '') + '><span><b>Familia del staff</b>: sus hijos no pagan la colonia (se les manda el carnet sin pagar)</span></label>' +
     '<div class="actions"><button class="btn sec" onclick="renderFamily()">Cancelar</button><button class="btn" onclick="saveFam(this)">Guardar</button></div>');
 }
 function saveFam(btn) {
   busy(btn, call('saveFamily', { id: FAM.familia.id, apellido: v('eAp'), email: v('eEm'), nombreMama: v('eNm'), celMama: v('eCm'), nombrePapa: v('eNp'), celPapa: v('eCp'),
-    telCasa: v('eTc'), telEmergencia: v('eTe'), direccion: v('eDi'), notas: v('eNo'), staff: v('eSt') })).then(function (d) { famRefresh(d); toast('Guardado'); carnetToast(d.carnet); }).catch(fail);
+    telCasa: v('eTc'), telEmergencia: v('eTe'), nombreEmergencia: v('eNe'), direccion: v('eDi'), notas: v('eNo'), staff: v('eSt') })).then(function (d) { famRefresh(d); toast('Guardado'); carnetToast(d.carnet); }).catch(fail);
 }
 
 function enrollForm(i) {
@@ -671,7 +671,7 @@ function saveEnroll(btn, i) {
   if (eb === 'si') p.earlyBird = true; if (eb === 'no') p.earlyBird = false;
   busy(btn, call('register', p)).then(function (d) { famRefresh(d); toast('Inscripción guardada' + (d.mailEnviado ? ' · mail enviado' : '')); carnetToast(d.carnet); if ((d.avisos || []).length) setTimeout(function () { alert('Ojo:\n' + d.avisos.join('\n')); }, 300); }).catch(fail);
 }
-function famPayload() { var f = FAM.familia; return { apellido: f.apellido, nombreMama: f.nombreMama, nombrePapa: f.nombrePapa, celMama: f.celMama, celPapa: f.celPapa, telCasa: f.telCasa, telEmergencia: f.telEmergencia, direccion: f.direccion, email: f.email }; }
+function famPayload() { var f = FAM.familia; return { apellido: f.apellido, nombreMama: f.nombreMama, nombrePapa: f.nombrePapa, celMama: f.celMama, celPapa: f.celPapa, telCasa: f.telCasa, telEmergencia: f.telEmergencia, nombreEmergencia: f.nombreEmergencia, direccion: f.direccion, email: f.email }; }
 function setEnroll(id, estado) {
   if (estado === 'Baja' && !confirm('¿Dar de baja esta inscripción?')) return;
   call('setEnrollment', { id: id, estado: estado }).then(function (d) { famRefresh(d); toast(estado === 'Baja' ? 'Dado de baja' : 'Reactivado'); }).catch(fail);
@@ -787,7 +787,7 @@ function niForm(d) {
   if (!NI.kids.length) NI.kids.push({ id: '', nombre: '', apellido: '', nuevo: true });
   var h = '<div class="card"><h2>' + (d ? 'Familia ' + esc(f.apellido) : 'Familia nueva') + '</h2><div class="grid2">' +
     fld('Apellido *', 'nAp', f.apellido) + fld('Email (para el carnet)', 'nEm', f.email, 'type="email"') + fld('Nombre mamá *', 'nNm', f.nombreMama) + fld('Celular mamá *', 'nCm', f.celMama, 'inputmode="tel"') +
-    fld('Nombre papá *', 'nNp', f.nombrePapa) + fld('Celular papá *', 'nCp', f.celPapa, 'inputmode="tel"') + fld('Teléfono casa', 'nTc', f.telCasa) + fld('Emergencia', 'nTe', f.telEmergencia) + '</div>' +
+    fld('Nombre papá *', 'nNp', f.nombrePapa) + fld('Celular papá *', 'nCp', f.celPapa, 'inputmode="tel"') + fld('Teléfono casa', 'nTc', f.telCasa) + fld('Emergencia: nombre', 'nNe', f.nombreEmergencia) + fld('Emergencia: teléfono', 'nTe', f.telEmergencia) + '</div>' +
       '<label class="chk' + (String(f.staff) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="nSt" ' + (String(f.staff) === 'SI' ? 'checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>Familia del staff</b>: sus hijos no pagan</span></label></div>' +
     '<div id="nkids"></div><button class="btn sec block" onclick="niAddKid()">+ Agregar chico</button>' +
     '<div class="card">' + (can('directora') ? sel('Early bird', 'nEb', [['', 'Automático (según fecha)'], ['si', 'Dar early bird'], ['no', 'Sin early bird']], '') : '') +
@@ -826,7 +826,7 @@ function niSave(btn) {
   });
   if (!chicos.length) return toast('Elegí al menos un chico', true);
   var p = { familiaId: NI.familiaId, mandarMail: v('nMail'), chicos: chicos,
-    familia: { apellido: v('nAp'), email: v('nEm'), nombreMama: v('nNm'), celMama: v('nCm'), nombrePapa: v('nNp'), celPapa: v('nCp'), telCasa: v('nTc'), telEmergencia: v('nTe'), staff: $('#nSt') && $('#nSt').checked } };
+    familia: { apellido: v('nAp'), email: v('nEm'), nombreMama: v('nNm'), celMama: v('nCm'), nombrePapa: v('nNp'), celPapa: v('nCp'), telCasa: v('nTc'), telEmergencia: v('nTe'), nombreEmergencia: v('nNe'), staff: $('#nSt') && $('#nSt').checked } };
   var eb = v('nEb'); if (eb === 'si') p.earlyBird = true; if (eb === 'no') p.earlyBird = false;
   busy(btn, call('register', p)).then(function (d) {
     toast('¡Inscripción guardada!' + (d.mailEnviado ? ' Mail enviado.' : ''));
