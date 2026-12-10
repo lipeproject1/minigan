@@ -301,6 +301,7 @@ function store(k, v) { try { if (v === undefined) return LS ? LS.getItem(k) : me
 
 var TABS = [
   ['inicio', 'Inicio', ['directora', 'secretaria', 'jefa']],
+  ['revisarInsc', 'Inscripciones a revisar', ['directora', 'secretaria']],
   ['revisar', 'Revisar pagos', ['directora']],
   ['familias', 'Familias', ['directora', 'secretaria']],
   ['nueva', '+ Inscribir', ['directora', 'secretaria']],
@@ -431,7 +432,12 @@ function salaOpts() { return [['', 'Automática (según grado)']].concat(META.sa
 
 /* ---------- Carnets para mandar (la oficina aprieta el botón) ---------- */
 var CARNETS = [];
-function loadCarnets() { call('carnetsPendientes').then(function (l) { CARNETS = l; renderCarnets(); }).catch(function () {}); }
+function loadCarnets() {
+  call('inscripcionesARevisar').then(function (l) {
+    RINS = l; var b = $('#rinsBox'); if (!b) return;
+    b.innerHTML = l.length ? '<div class="banner warn" style="cursor:pointer" onclick="show(\'revisarInsc\')">📝 <b>' + l.length + (l.length === 1 ? ' familia nueva' : ' familias nuevas') + '</b> con inscripciones para revisar → ver</div>' : '';
+  }).catch(function () {});
+  call('carnetsPendientes').then(function (l) { CARNETS = l; renderCarnets(); }).catch(function () {}); }
 function renderCarnets() {
   var box = $('#carnetsBox'); if (!box) return;
   if (!CARNETS.length) { box.innerHTML = ''; return; }
@@ -470,7 +476,7 @@ VIEWS.inicio = function () {
     if (USER.rol === 'directora' && (d.porRevisar || d.respuestasNuevas)) h += '<div class="banner info">🔎 ' + (d.porRevisar ? d.porRevisar + ' pagos para revisar' : '') + (d.porRevisar && d.respuestasNuevas ? ' · ' : '') + (d.respuestasNuevas ? d.respuestasNuevas + ' respuestas de la secretaria' : '') + ' → <a href="#" onclick="show(\'revisar\');return false">Revisar pagos</a></div>';
     h += '<div class="actions"><button class="btn acc" onclick="show(\'nueva\')">+ Inscribir familia</button><button class="btn sec" onclick="show(\'familias\')">Buscar familia / cobrar</button>' +
       (d.porConfirmar ? '<button class="btn" onclick="show(\'pagos\')">' + d.porConfirmar + ' comprobantes por confirmar</button>' : '') + '</div>' +
-      '<div id="carnetsBox"></div>';
+      '<div id="rinsBox"></div><div id="carnetsBox"></div>';
     h += '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.chicos + '</b><span>chicos inscriptos</span></div><div class="stat"><b>' + d.familias + '</b><span>familias</span></div>' +
       '<div class="stat"><b style="color:var(--ok)">' + d.pagaron + '</b><span>pagaron todo</span></div><div class="stat"><b style="color:var(--bad)">' + d.deben + '</b><span>deben</span></div>' +
       '<div class="stat"><b>' + d.carnetsEnviados + '</b><span>carnets enviados</span></div><div class="stat"><b>' + d.madrijotNuevas + '</b><span>madrijot nuevas</span></div></div>';
@@ -1249,6 +1255,36 @@ function answerQ(btn, id) {
 function viewFileInline(id) { call('getFile', { id: id }).then(function (f) { var w = document.createElement('div'); w.className = 'modal'; w.style.zIndex = 60; w.innerHTML = '<div class="box"><button class="btn ghost close" onclick="this.closest(\'.modal\').remove()">✕ Cerrar</button>' + (/^image/.test(f.mime) ? '<img style="width:100%" src="data:' + f.mime + ';base64,' + f.data + '">' : '<a class="btn" download="' + esc(f.nombre) + '" href="data:' + f.mime + ';base64,' + f.data + '">Descargar</a>') + '</div>'; document.body.appendChild(w); }).catch(fail); }
 
 // ---------------------------------------------------------------- donaciones
+/* ---------- Inscripciones a revisar (lo que entró por la web) ---------- */
+var RINS = [];
+VIEWS.revisarInsc = function () { call('inscripcionesARevisar').then(function (l) { RINS = l; renderRins(); }).catch(fail); };
+function renderRins() {
+  var h = '<div class="card"><h2>📝 Inscripciones a revisar (' + RINS.length + ' familia' + (RINS.length === 1 ? '' : 's') + ')</h2>' +
+    '<p class="small muted">Lo que los padres inscribieron o cambiaron desde la página y todavía nadie de la oficina miró. Revisá sala, semanas y precio, y tocá "Revisada".</p>' +
+    (RINS.length > 1 ? '<div class="actions"><button class="btn ghost sm" onclick="rinsAll(this)">Marcar todas como revisadas</button></div>' : '') + '</div>';
+  if (!RINS.length) h += '<div class="card"><p class="muted">✅ No hay nada para revisar.</p></div>';
+  h += RINS.map(function (f) {
+    var est = f.staff ? '<span class="pill pri">Staff · no paga</span>' : f.saldo <= 0 ? '<span class="pill ok">Pagado</span>' : f.porConfirmar ? '<span class="pill warn">Comprobante a revisar</span>' : f.pagaEfectivo ? '<span class="pill">Paga en efectivo</span>' : '<span class="pill">Debe ' + money(f.saldo) + '</span>';
+    return '<div class="card"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> ' + (f.comunidad === 'Otra' ? '<span class="pill">Otra comunidad</span> ' : '') + est +
+      '<div class="tiny muted">' + esc(f.email) + ' · ' + fdate(f.creado) + '</div></div></div>' +
+      f.inscripciones.map(function (k) {
+        return '<div class="tot"><div><b>' + esc(k.nombre) + '</b> <span class="small">' + esc(k.sala) + '</span><div class="small muted">Sem ' + k.semanas.join(', ') + ' · ' + esc(k.modalidad) + (k.earlyBird ? ' · early bird' : '') + '</div>' +
+          (k.alergias ? '<div class="small" style="color:var(--bad)">⚠️ ' + esc(k.alergias) + '</div>' : '') + '</div><div class="price">' + money(k.precioFinal) + '</div></div>';
+      }).join('') +
+      '<div class="actions"><button class="btn acc sm" onclick="rinsOk(this,\'' + f.familiaId + '\')">✓ Revisada</button><button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">Abrir ficha</button></div></div>';
+  }).join('');
+  V(h);
+}
+function rinsOk(btn, fid) {
+  var f = RINS.filter(function (x) { return x.familiaId === fid; })[0];
+  busy(btn, call('marcarInscRevisada', { ids: f.inscripciones.map(function (k) { return k.id; }) })).then(function (l) { RINS = l; renderRins(); toast('Revisada ✓'); }).catch(fail);
+}
+function rinsAll(btn) {
+  if (!confirm('¿Marcar las ' + RINS.length + ' familias como revisadas?')) return;
+  var ids = []; RINS.forEach(function (f) { f.inscripciones.forEach(function (k) { ids.push(k.id); }); });
+  busy(btn, call('marcarInscRevisada', { ids: ids })).then(function (l) { RINS = l; renderRins(); toast('Listo ✓'); }).catch(fail);
+}
+
 /* ---------- Comparar precios (solo directora) ---------- */
 var PB = null, PB_Q = '';
 VIEWS.comparar = function () { call('priceBook').then(function (d) { PB = d; renderPB(); }).catch(fail); };
