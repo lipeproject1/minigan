@@ -482,7 +482,7 @@ function kidCard(k, i) {
     f('¿Con quién se retira? *', 'retiraCon', 'placeholder="Ej: Mamá, papá o la abuela Sara"') +
     '<div><label>Alergias u observaciones</label><textarea data-k="' + i + '" data-f="alergias" oninput="kidField(this)">' + esc(k.alergias) + '</textarea></div>' +
     '<label>Semanas * <span class="tiny muted">(marcá las que viene)</span></label>' +
-    (soloSem && !esp ? '<div class="tiny" style="color:var(--pri);margin-bottom:4px">' + esc(sk.sala) + ' funciona solo ' + (soloSem.length > 1 ? 'las semanas ' : 'la semana ') + soloSem.join(' y ') + '.</div>' : '') +
+    (soloSem && !esp ? '<div class="tiny" style="color:var(--pri);margin-bottom:4px">' + esc(sk.sala) + ' funciona solo ' + (soloSem.length > 1 ? 'las semanas ' : 'la semana ') + listaY(soloSem) + '.</div>' : '') +
     weeksHtml +
     '<div class="tot" style="margin-top:10px"><div id="ks' + i + '" class="muted small"></div><div class="price" id="kp' + i + '"></div></div>' +
     (k.nuevo ? '<button class="btn ghost sm" onclick="removeKid(' + i + ')">Quitar</button>' : '') + '</div>';
