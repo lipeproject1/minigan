@@ -265,6 +265,8 @@ function salaFor(cfg, grado, sexo) {
 
 <script>
 var OTRA = /[?&]c=otra(&|$)/i.test(location.search);
+var DRAFT_KEY = 'mgi_borrador' + (OTRA ? '_otra' : ''), DRAFT_HORAS = 72, PEND_DRAFT = null;
+var EDIT_STEPS = ['familia', 'chicos', 'resumen'];
 var S = { cfg: null, step: 'email', email: '', token: '', fam: {}, kids: [], estado: null, acepta: false, comentario: '' };
 var GRADO_HINT = 'En qué sala o grado estuvo durante este año escolar';
 
@@ -276,12 +278,67 @@ function applyCfg(cfg) {
   $('#hsub').textContent = w.length ? 'Del ' + fdate(w[0].desde).substring(0, 5) + ' al ' + fdate(w[w.length - 1].hasta) : 'Colonia de verano';
 }
 // se muestra al instante con la configuración guardada en este aparato y se actualiza por detrás
+var _resumido = false;
 cachedServer(OTRA ? 'mgi_cfg_otra' : 'mgi_cfg', 'pub', ['config', OTRA ? { c: 'otra' } : {}], function (cfg, fresh, hadCache) {
   applyCfg(cfg);
+  if (!_resumido) { _resumido = true; resumeDraft(); }
   if (!hadCache || !fresh) render();
 }, function (e) { $('#app').innerHTML = '<div class="card"><div class="err">' + esc(e.message) + '</div></div>'; });
 
-function go(step) { S.step = step; render(); window.scrollTo(0, 0); }
+function go(step) { S.step = step; render(); window.scrollTo(0, 0); saveDraft(); }
+
+/* ---------- borrador: si salen de la página a mitad de la inscripción, no pierden lo escrito ---------- */
+function saveDraft() {
+  try {
+    if (!S.email || S.step === 'email') return;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ t: Date.now(), email: S.email, token: S.token, step: S.step, fam: S.fam, kids: S.kids,
+      acepta: S.acepta, comentario: S.comentario, prefilled: S.prefilled }));
+  } catch (e) {}
+}
+function loadDraft() {
+  try {
+    var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    if (!d || !d.email || Date.now() - d.t > DRAFT_HORAS * 3600000) return null;
+    return d;
+  } catch (e) { return null; }
+}
+function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+var _dt = null;
+document.addEventListener('input', function () { clearTimeout(_dt); _dt = setTimeout(saveDraft, 400); });
+document.addEventListener('change', function () { clearTimeout(_dt); _dt = setTimeout(saveDraft, 400); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveDraft(); });
+function applyDraft(d) {
+  S.email = d.email; S.token = d.token || ''; S.fam = d.fam || {}; S.kids = d.kids || []; S.acepta = !!d.acepta; S.comentario = d.comentario || ''; S.prefilled = !!d.prefilled;
+}
+/** Al abrir la página: si había algo a medias, se retoma donde quedó. */
+function resumeDraft() {
+  var d = loadDraft(); if (!d) return false;
+  if (EDIT_STEPS.indexOf(d.step) >= 0 && (d.kids || []).some(function (k) { return k.nombre; }) || EDIT_STEPS.indexOf(d.step) >= 0 && d.fam && d.fam.apellido) {
+    applyDraft(d); S.step = d.step;
+    // se trae el estado (sin pedir código) y se respeta lo que estaban escribiendo
+    if (d.token) server('pub', ['resume', { token: d.token }]).then(function (r) {
+      var fam = S.fam, kids = S.kids; S.token = r.token; S.estado = r; S.fam = fam; S.kids = kids;
+    }).catch(function () { S.token = ''; });
+    toast('Seguís donde habías quedado ✓');
+    return true;
+  }
+  if (d.step === 'estado' && d.token) {
+    S.email = d.email;
+    server('pub', ['resume', { token: d.token }]).then(function (r) { loadFamily(r); go('estado'); })
+      .catch(function () { S.step = 'email'; render(); });
+    return false;
+  }
+  if (d.email) S.email = d.email;
+  return false;
+}
+/** La sesión venció en el medio: se pide un código nuevo, pero lo escrito queda guardado. */
+function sesionVencida(e) {
+  if (!/sesi[oó]n venci/i.test(e && e.message || '')) return false;
+  saveDraft(); PEND_DRAFT = loadDraft(); S.token = '';
+  S.step = 'email'; render();
+  $('#er').textContent = 'Por seguridad, pedí un código nuevo. Lo que ya escribiste quedó guardado.';
+  return true;
+}
 
 function stepsBar(n) {
   var h = '<div class="steps">';
@@ -385,6 +442,12 @@ function verify(btn) {
   if (code.length !== 6) { $('#er').textContent = 'El código tiene 6 números.'; return; }
   busy(btn, server('pub', ['verifyCode', { email: S.email, code: code }])).then(function (r) {
     loadFamily(r);
+    var d = PEND_DRAFT || loadDraft();
+    PEND_DRAFT = null;
+    if (d && d.email === S.email && EDIT_STEPS.indexOf(d.step) >= 0) {
+      // retoma lo que estaban escribiendo antes de salir
+      var tok = S.token; applyDraft(d); S.token = tok; go(d.step); toast('Seguís donde habías quedado ✓'); return;
+    }
     var enrolled = r.chicos && r.chicos.some(function (k) { return k.inscripcion; });
     go(enrolled ? 'estado' : 'familia');
   }).catch(function (e) { $('#er').textContent = e.message; });
@@ -550,8 +613,8 @@ function submitReg(btn) {
       retiraCon: k.retiraCon, cumpleIvrit: k.cumpleIvrit, alergias: k.alergias, inscribir: !!k.inscribir, semanas: k.semanas };
   }).filter(function (k) { return k.inscribir || k.id; });
   busy(btn, server('pub', ['submitRegistration', { token: S.token, familia: S.fam, chicos: chicos, acepta: S.acepta, comentario: S.comentario, comunidad: OTRA || (S.estado && S.estado.comunidad === 'Otra') ? 'otra' : '' }])).then(function (r) {
-    loadFamily(r); S.justDone = true; go('estado');
-  }).catch(function (e) { $('#er').textContent = e.message; });
+    loadFamily(r); S.justDone = true; clearDraft(); go('estado');
+  }).catch(function (e) { if (!sesionVencida(e)) $('#er').textContent = e.message; });
 }
 
 function estadoHtml() {
