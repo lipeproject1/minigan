@@ -269,6 +269,7 @@ function calcPrice(cfg, categoria, weeks, earlyBird, sala) {
     return { lista: li, desc: de, final: li - de, pct: earlyBird && li ? Math.round(de * 100 / li) : 0, modalidad: weeks.length === 1 ? '1 semana' : weeks.length + ' semanas' };
   }
   var p = cfg.precios[categoria];
+  if (p && weeks.length && (p.soloMensual || !(p.semanal > 0))) weeks = cfg.semanas.map(function (w) { return w.numero; });
   if (!p) return null;
   var total = cfg.semanas.length, n = weeks.length;
   if (!n) return null;
@@ -1387,6 +1388,7 @@ function renderSettings(pin) {
       return '<div class="kid"><b>' + esc(p.categoria) + '</b>' + (p.notas ? '<div class="tiny muted">' + esc(p.notas) + '</div>' : '') + '<div class="grid2">' +
         fld('Mensual', 'prM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'prS' + i, p.precioSemanal, 'inputmode="decimal"') +
         fld('Mensual early bird', 'prME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'prSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
+        '<label class="chk"><input type="checkbox" id="prSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ')">Guardar</button></div></div>';
     }).join('') + '</div>';
   h += '<div class="card"><h2>Tarifas por rol (sueldos)</h2><p class="small muted">Monto que se completa solo al agregar a una persona en Sueldos. Grupo: Morot, Madrijot o Staff.</p>' +
@@ -1487,7 +1489,7 @@ function accRow(a, i) {
 function savePrice(btn, i) {
   var p = SET.precios[i];
   var aplicar = confirm('¿Actualizar también las inscripciones de ' + p.categoria + ' que ya están hechas con estos precios?\n(Aceptar = sí · Cancelar = solo para las nuevas)');
-  busy(btn, call('savePrice', { categoria: p.categoria, precioMensual: numIn(v('prM' + i)), precioSemanal: numIn(v('prS' + i)), precioMensualEB: numIn(v('prME' + i)), precioSemanalEB: numIn(v('prSE' + i)), aplicar: aplicar }))
+  busy(btn, call('savePrice', { categoria: p.categoria, precioMensual: numIn(v('prM' + i)), precioSemanal: numIn(v('prS' + i)), precioMensualEB: numIn(v('prME' + i)), precioSemanalEB: numIn(v('prSE' + i)), soloMensual: $('#prSM' + i).checked, aplicar: aplicar }))
     .then(function (d) { SET = d; loadMeta(); toast('Precio guardado' + (aplicar ? ' · ' + d.cambiadas + ' inscripciones actualizadas' : '')); }).catch(fail);
 }
 function saveTar(btn, i, original) {

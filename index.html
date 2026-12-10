@@ -239,6 +239,7 @@ function calcPrice(cfg, categoria, weeks, earlyBird, sala) {
     return { lista: li, desc: de, final: li - de, pct: earlyBird && li ? Math.round(de * 100 / li) : 0, modalidad: weeks.length === 1 ? '1 semana' : weeks.length + ' semanas' };
   }
   var p = cfg.precios[categoria];
+  if (p && weeks.length && (p.soloMensual || !(p.semanal > 0))) weeks = cfg.semanas.map(function (w) { return w.numero; });
   if (!p) return null;
   var total = cfg.semanas.length, n = weeks.length;
   if (!n) return null;
