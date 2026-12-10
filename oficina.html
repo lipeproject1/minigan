@@ -548,7 +548,7 @@ function mergeFam(btn, dupId) {
 function renderFamily() {
   var d = FAM, f = d.familia, s = d.saldo;
   var wa = function (n) { n = String(n || '').replace(/\D/g, ''); return n ? ' <a href="https://wa.me/549' + n + '" target="_blank" class="small">WhatsApp</a>' : ''; };
-  var h = '<h2>' + esc(f.apellido) + (String(f.staff) === 'SI' ? ' <span class="pill pri">Familia del staff · no paga</span>' : '') + '</h2>' +
+  var h = '<h2>' + esc(f.apellido) + (String(f.comunidad) === 'Otra' ? ' <span class="pill">Otra comunidad</span>' : '') + (String(f.staff) === 'SI' ? ' <span class="pill pri">Familia del staff · no paga</span>' : '') + '</h2>' +
     (d.duplicados || []).map(function (o) {
       return '<div class="banner warn">Hay otra ficha que parece de esta misma familia: <b>' + esc(o.apellido) + '</b>' + (o.nombreMama ? ' (' + esc(o.nombreMama) + ')' : '') +
         (o.chicos ? ' · chicos: ' + esc(o.chicos) : '') + (o.email ? ' · ' + esc(o.email) : '') +
@@ -616,7 +616,7 @@ function renderFamily() {
     '<label class="chk' + (String(pl.habilitado) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="plHab" ' + (String(pl.habilitado) === 'SI' ? 'checked' : '') + '><span>Puede entrar a la colonia aunque no terminó de pagar (se le manda el carnet)</span></label>' +
     '<div class="actions"><button class="btn sec sm" onclick="savePlan(this)">Guardar plan</button></div></div>';
 
-  if (s.chicos && !s.staff) {
+  if (s.chicos && !s.staff && String(f.comunidad) !== 'Otra') {
     var rg = d.regalo;
     h += '<div class="sect">🎁 Regalo por pagar a tiempo</div><div class="card" style="margin-top:4px">' +
       (rg ? '<p>Regalo actual: <b>' + money(rg.monto) + '</b> <span class="small muted">(' + esc(rg.dadoPor || '') + ')</span></p>' : '<p class="muted small">Escribí el monto redondeado que le regalan (ej: 5% de ' + money(s.subtotal) + ' ≈ ' + money(Math.round(s.subtotal * 0.05 / 1000) * 1000) + '). 0 = sacarlo.</p>') +
@@ -642,11 +642,12 @@ function editFamily() {
     fld('Teléfono casa', 'eTc', f.telCasa) + fld('Emergencia: nombre', 'eNe', f.nombreEmergencia) + fld('Emergencia: teléfono', 'eTe', f.telEmergencia) + '</div>' + fld('Dirección', 'eDi', f.direccion) +
     '<label>Notas internas</label><textarea id="eNo">' + esc(f.notas) + '</textarea>' +
     '<label class="chk' + (String(f.staff) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="eSt" ' + (String(f.staff) === 'SI' ? 'checked' : '') + '><span><b>Familia del staff</b>: sus hijos no pagan la colonia (se les manda el carnet sin pagar)</span></label>' +
+    '<label class="chk' + (String(f.comunidad) === 'Otra' ? ' on' : '') + '"><input type="checkbox" id="eOt" ' + (String(f.comunidad) === 'Otra' ? 'checked' : '') + '><span><b>Otra comunidad</b>: precios de otras comunidades (al cambiarlo se recalculan sus inscripciones)</span></label>' +
     '<div class="actions"><button class="btn sec" onclick="renderFamily()">Cancelar</button><button class="btn" onclick="saveFam(this)">Guardar</button></div>');
 }
 function saveFam(btn) {
   busy(btn, call('saveFamily', { id: FAM.familia.id, apellido: v('eAp'), email: v('eEm'), nombreMama: v('eNm'), celMama: v('eCm'), nombrePapa: v('eNp'), celPapa: v('eCp'),
-    telCasa: v('eTc'), telEmergencia: v('eTe'), nombreEmergencia: v('eNe'), direccion: v('eDi'), notas: v('eNo'), staff: v('eSt') })).then(function (d) { famRefresh(d); toast('Guardado'); carnetToast(d.carnet); }).catch(fail);
+    telCasa: v('eTc'), telEmergencia: v('eTe'), nombreEmergencia: v('eNe'), direccion: v('eDi'), notas: v('eNo'), staff: v('eSt'), comunidad: $('#eOt').checked ? 'Otra' : '' })).then(function (d) { famRefresh(d); toast('Guardado'); carnetToast(d.carnet); }).catch(fail);
 }
 
 function enrollForm(i) {
@@ -789,7 +790,8 @@ function niForm(d) {
   var h = '<div class="card"><h2>' + (d ? 'Familia ' + esc(f.apellido) : 'Familia nueva') + '</h2><div class="grid2">' +
     fld('Apellido *', 'nAp', f.apellido) + fld('Email (para el carnet)', 'nEm', f.email, 'type="email"') + fld('Nombre mamá *', 'nNm', f.nombreMama) + fld('Celular mamá *', 'nCm', f.celMama, 'inputmode="tel"') +
     fld('Nombre papá *', 'nNp', f.nombrePapa) + fld('Celular papá *', 'nCp', f.celPapa, 'inputmode="tel"') + fld('Teléfono casa', 'nTc', f.telCasa) + fld('Emergencia: nombre', 'nNe', f.nombreEmergencia) + fld('Emergencia: teléfono', 'nTe', f.telEmergencia) + '</div>' +
-      '<label class="chk' + (String(f.staff) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="nSt" ' + (String(f.staff) === 'SI' ? 'checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>Familia del staff</b>: sus hijos no pagan</span></label></div>' +
+      '<label class="chk' + (String(f.staff) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="nSt" ' + (String(f.staff) === 'SI' ? 'checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>Familia del staff</b>: sus hijos no pagan</span></label>' +
+      '<label class="chk' + (String(f.comunidad) === 'Otra' ? ' on' : '') + '"><input type="checkbox" id="nOt" ' + (String(f.comunidad) === 'Otra' ? 'checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span><b>Otra comunidad</b>: se cobran los precios de otras comunidades</span></label>' + '</div>' +
     '<div id="nkids"></div><button class="btn sec block" onclick="niAddKid()">+ Agregar chico</button>' +
     '<div class="card">' + (can('directora') ? sel('Early bird', 'nEb', [['', 'Automático (según fecha)'], ['si', 'Dar early bird'], ['no', 'Sin early bird']], '') : '') +
     '<label class="chk on"><input type="checkbox" id="nMail" checked><span>Mandar mail con el detalle y cómo pagar</span></label>' +
@@ -827,7 +829,7 @@ function niSave(btn) {
   });
   if (!chicos.length) return toast('Elegí al menos un chico', true);
   var p = { familiaId: NI.familiaId, mandarMail: v('nMail'), chicos: chicos,
-    familia: { apellido: v('nAp'), email: v('nEm'), nombreMama: v('nNm'), celMama: v('nCm'), nombrePapa: v('nNp'), celPapa: v('nCp'), telCasa: v('nTc'), telEmergencia: v('nTe'), nombreEmergencia: v('nNe'), staff: $('#nSt') && $('#nSt').checked } };
+    familia: { apellido: v('nAp'), email: v('nEm'), nombreMama: v('nNm'), celMama: v('nCm'), nombrePapa: v('nNp'), celPapa: v('nCp'), telCasa: v('nTc'), telEmergencia: v('nTe'), nombreEmergencia: v('nNe'), comunidad: $('#nOt') && $('#nOt').checked ? 'Otra' : '', staff: $('#nSt') && $('#nSt').checked } };
   var eb = v('nEb'); if (eb === 'si') p.earlyBird = true; if (eb === 'no') p.earlyBird = false;
   busy(btn, call('register', p)).then(function (d) {
     toast('¡Inscripción guardada!' + (d.mailEnviado ? ' Mail enviado.' : ''));
@@ -1391,6 +1393,14 @@ function renderSettings(pin) {
         '<label class="chk"><input type="checkbox" id="prSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ')">Guardar</button></div></div>';
     }).join('') + '</div>';
+  h += '<div class="card"><h2>Precios — otras comunidades</h2><p class="small">Link de inscripción para otras comunidades: <b>' + esc(d.linkOtra || '') + '</b> <button class="btn ghost sm" onclick="copyText(\'' + esc(d.linkOtra || '') + '\')">Copiar</button></p><p class="small muted">Todas las semanas = precio mensual. Menos semanas = precio semanal × semanas. Early bird: escribí el precio redondeado (vacío = sin early bird).</p>' +
+    (d.preciosOtra || []).map(function (p, i) {
+      return '<div class="kid"><b>' + esc(p.categoria) + '</b>' + (p.notas ? '<div class="tiny muted">' + esc(p.notas) + '</div>' : '') + '<div class="grid2">' +
+        fld('Mensual', 'opM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'opS' + i, p.precioSemanal, 'inputmode="decimal"') +
+        fld('Mensual early bird', 'opME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'opSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
+        '<label class="chk"><input type="checkbox" id="opSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
+        '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ',\'Otra\')">Guardar</button></div></div>';
+    }).join('') + '</div>';
   h += '<div class="card"><h2>Tarifas por rol (sueldos)</h2><p class="small muted">Monto que se completa solo al agregar a una persona en Sueldos. Grupo: Morot, Madrijot o Staff.</p>' +
     d.tarifas.concat([{ rol: '', grupo: 'Morot', tipoPago: 'fijo', monto: '', notas: '', nuevo: true }]).map(function (t, i) {
       return '<div class="kid"><div class="grid2">' + fld('Rol', 'trR' + i, t.rol, t.nuevo ? 'placeholder="Ej: Morá Gan 3"' : '') + sel('Grupo', 'trG' + i, ['Morot', 'Madrijot', 'Staff'], t.grupo) +
@@ -1403,8 +1413,8 @@ function renderSettings(pin) {
     '<p class="small muted">' + (String(cfgv('DolarAutomatico')).toUpperCase() === 'NO' ? 'Automático apagado: se carga a mano en Configuración (TipoCambioUSD).' :
       'Se actualiza sola cada hora con el dólar blue más bajo de dolarhoy.com.') + (cfgv('DolarActualizado') ? '<br>Última: ' + esc(cfgv('DolarActualizado')) : '') + '</p>' +
     '<div class="actions"><button class="btn sec sm" onclick="dolarAhora(this)">Actualizar ahora</button></div></div>';
-  h += '<div class="card"><h2>💵 Descuento por pagar en efectivo</h2><p class="small muted">Los padres ven en la página de pago: "si pagás en efectivo antes del … tenés un …% de descuento extra". Después de esa fecha el aviso desaparece solo. El descuento se lo das en la ficha de la familia con 🎁 Regalo.</p><div class="grid2">' +
-    fld('Antes del día', 'deH', String(cfgv('DescuentoEfectivoHasta') || '').substring(0, 10), 'type="date"') + fld('Descuento %', 'deP', cfgv('DescuentoEfectivoPct') || '5', 'inputmode="decimal"') + '</div>' +
+  h += '<div class="card"><h2>💵 Descuento por pagar en efectivo</h2><p class="small muted">Los padres ven en la página de pago: "si pagás en efectivo hasta el … tenés un …% de descuento extra". Al día siguiente el aviso desaparece solo. El descuento se lo das en la ficha de la familia con 🎁 Regalo.</p><div class="grid2">' +
+    fld('Hasta el día (inclusive)', 'deH', String(cfgv('DescuentoEfectivoHasta') || '').substring(0, 10), 'type="date"') + fld('Descuento %', 'deP', cfgv('DescuentoEfectivoPct') || '5', 'inputmode="decimal"') + '</div>' +
     '<div class="actions"><button class="btn sm" onclick="saveDescEf(this)">Guardar</button><button class="btn ghost sm" onclick="$(\'#deH\').value=\'\';saveDescEf(this)">Quitar el aviso</button></div></div>';
   h += '<div class="card"><h2>Configuración</h2>' + d.config.map(function (c, i) {
     var long = String(c.valor).length > 60 || /\n/.test(c.valor);
@@ -1486,10 +1496,11 @@ function accRow(a, i) {
     (a.id ? '<div class="small muted">Recibido: ' + money(a.usado) + (a.limite ? ' (' + a.pct + '%)' : '') + '</div>' : '') +
     '<div class="actions"><button class="btn sm' + (a.id ? ' sec' : '') + '" onclick="saveAcc(this,\'' + i + '\',\'' + (a.id || '') + '\')">' + (a.id ? 'Guardar' : '+ Agregar cuenta') + '</button>' + (a.id && a.emailInforme ? '<button class="btn ghost sm" onclick="testAccReport(this,\'' + a.id + '\')">Mandarme una prueba</button>' : '') + '</div></div>';
 }
-function savePrice(btn, i) {
-  var p = SET.precios[i];
-  var aplicar = confirm('¿Actualizar también las inscripciones de ' + p.categoria + ' que ya están hechas con estos precios?\n(Aceptar = sí · Cancelar = solo para las nuevas)');
-  busy(btn, call('savePrice', { categoria: p.categoria, precioMensual: numIn(v('prM' + i)), precioSemanal: numIn(v('prS' + i)), precioMensualEB: numIn(v('prME' + i)), precioSemanalEB: numIn(v('prSE' + i)), soloMensual: $('#prSM' + i).checked, aplicar: aplicar }))
+function savePrice(btn, i, lista) {
+  var otra = lista === 'Otra', k = otra ? 'op' : 'pr';
+  var p = (otra ? SET.preciosOtra : SET.precios)[i];
+  var aplicar = confirm('¿Actualizar también las inscripciones de ' + p.categoria + (otra ? ' (otras comunidades)' : '') + ' que ya están hechas con estos precios?\n(Aceptar = sí · Cancelar = solo para las nuevas)');
+  busy(btn, call('savePrice', { lista: otra ? 'Otra' : '', categoria: p.categoria, precioMensual: numIn(v(k + 'M' + i)), precioSemanal: numIn(v(k + 'S' + i)), precioMensualEB: numIn(v(k + 'ME' + i)), precioSemanalEB: numIn(v(k + 'SE' + i)), soloMensual: $('#' + k + 'SM' + i).checked, aplicar: aplicar }))
     .then(function (d) { SET = d; loadMeta(); toast('Precio guardado' + (aplicar ? ' · ' + d.cambiadas + ' inscripciones actualizadas' : '')); }).catch(fail);
 }
 function saveTar(btn, i, original) {

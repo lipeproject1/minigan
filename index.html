@@ -264,18 +264,19 @@ function salaFor(cfg, grado, sexo) {
 </script>
 
 <script>
+var OTRA = /[?&]c=otra(&|$)/i.test(location.search);
 var S = { cfg: null, step: 'email', email: '', token: '', fam: {}, kids: [], estado: null, acepta: false, comentario: '' };
 var GRADO_HINT = 'En qué sala o grado estuvo durante este año escolar';
 
 function applyCfg(cfg) {
   S.cfg = cfg;
   $('#hname').textContent = cfg.nombre;
-  $('#hk').textContent = 'Inscripción · Temporada ' + cfg.temporada;
+  $('#hk').textContent = 'Inscripción · ' + (cfg.comunidad === 'Otra' ? 'Otras comunidades · ' : '') + 'Temporada ' + cfg.temporada;
   var w = cfg.semanas;
   $('#hsub').textContent = w.length ? 'Del ' + fdate(w[0].desde).substring(0, 5) + ' al ' + fdate(w[w.length - 1].hasta) : 'Colonia de verano';
 }
 // se muestra al instante con la configuración guardada en este aparato y se actualiza por detrás
-cachedServer('mgi_cfg', 'pub', ['config', {}], function (cfg, fresh, hadCache) {
+cachedServer(OTRA ? 'mgi_cfg_otra' : 'mgi_cfg', 'pub', ['config', OTRA ? { c: 'otra' } : {}], function (cfg, fresh, hadCache) {
   applyCfg(cfg);
   if (!hadCache || !fresh) render();
 }, function (e) { $('#app').innerHTML = '<div class="card"><div class="err">' + esc(e.message) + '</div></div>'; });
@@ -392,6 +393,11 @@ function verify(btn) {
 function loadFamily(r) {
   S.token = r.token;
   S.estado = r;
+  // una familia de otra comunidad que entró por el link común: se le muestran sus precios
+  if (r.comunidad === 'Otra' && S.cfg && S.cfg.comunidad !== 'Otra') {
+    OTRA = true;
+    server('pub', ['config', { c: 'otra' }]).then(function (cfg) { applyCfg(cfg); render(); }).catch(function () {});
+  }
   if (r.nueva) { S.prefilled = false; if (!S.kids.length) S.kids = [blankKid()]; return; }
   S.prefilled = true;
   S.fam = r.familia || {};
@@ -543,7 +549,7 @@ function submitReg(btn) {
     return { id: k.id, nombre: k.nombre, apellido: k.apellido, sexo: k.sexo, fechaNac: k.fechaNac, grado: k.grado, obraSocial: k.obraSocial, nroSocio: k.nroSocio,
       retiraCon: k.retiraCon, cumpleIvrit: k.cumpleIvrit, alergias: k.alergias, inscribir: !!k.inscribir, semanas: k.semanas };
   }).filter(function (k) { return k.inscribir || k.id; });
-  busy(btn, server('pub', ['submitRegistration', { token: S.token, familia: S.fam, chicos: chicos, acepta: S.acepta, comentario: S.comentario }])).then(function (r) {
+  busy(btn, server('pub', ['submitRegistration', { token: S.token, familia: S.fam, chicos: chicos, acepta: S.acepta, comentario: S.comentario, comunidad: OTRA || (S.estado && S.estado.comunidad === 'Otra') ? 'otra' : '' }])).then(function (r) {
     loadFamily(r); S.justDone = true; go('estado');
   }).catch(function (e) { $('#er').textContent = e.message; });
 }
@@ -570,7 +576,7 @@ function estadoHtml() {
     var pend = s.saldo - (s.porConfirmar || 0);
     h += '<div class="card" id="comoPagar"><h2>Cómo pagar</h2>';
     var de = S.cfg.descEfectivo;
-    if (de) h += '<div class="banner ok" style="margin-bottom:12px">💵 <b>Descuento extra:</b> si pagás <b>en efectivo antes del ' + fdate(de.hasta).substring(0, 5) + '</b>, tenés un <b>' + de.pct + '% de descuento extra</b>.</div>';
+    if (de) h += '<div class="banner ok" style="margin-bottom:12px">💵 <b>Descuento extra:</b> si pagás <b>en efectivo hasta el ' + fdate(de.hasta).substring(0, 5) + '</b>, tenés un <b>' + de.pct + '% de descuento extra</b>.</div>';
     if (r.cuenta) h += '<p class="muted small">Transferí por Mercado Pago o desde tu banco a este alias:</p><div class="row" style="align-items:center"><div class="alias">' + esc(r.cuenta.alias) + '</div>' +
       '<button class="btn sec sm" style="flex:0 0 auto" onclick="copyText(\'' + esc(r.cuenta.alias) + '\')">Copiar</button></div>' +
       (r.cuenta.titular ? '<div class="small muted">Titular: ' + esc(r.cuenta.titular) + '</div>' : '');
@@ -579,7 +585,7 @@ function estadoHtml() {
     h += '<div class="card" style="background:#fbfaf6;margin:14px 0;padding:12px"><b>💵 ¿Preferís pagar en efectivo?</b>' +
       (r.pagaEfectivo ? '<p class="small" style="margin:6px 0">✅ Ya nos avisaste que pagás en efectivo. ' + esc(r.pagoEfectivoTexto || 'Acercate a la oficina para pagar.') + ' Cuando pagues, se completa la inscripción y te mandamos el carnet.</p>' +
         '<button class="btn ghost sm" onclick="cashIntent(this,true)">Mejor voy a transferir</button>'
-      : '<p class="small muted" style="margin:6px 0">Se paga en la oficina' + (de ? ' (con el ' + de.pct + '% extra antes del ' + fdate(de.hasta).substring(0, 5) + ')' : '') + '. Avisanos y listo, no hace falta subir nada.</p>' +
+      : '<p class="small muted" style="margin:6px 0">Se paga en la oficina' + (de ? ' (con el ' + de.pct + '% extra pagando hasta el ' + fdate(de.hasta).substring(0, 5) + ')' : '') + '. Avisanos y listo, no hace falta subir nada.</p>' +
         '<button class="btn sec block" onclick="cashIntent(this,false)">Voy a pagar en efectivo</button>') + '</div>';
     h += '<h3 style="margin-top:18px">¿Pagaste por transferencia? Subí el comprobante</h3>' +
       '<div class="grid2"><div><label>Monto transferido</label><input id="um" inputmode="decimal" value="' + (pend > 0 ? Math.round(pend) : '') + '"></div>' +
