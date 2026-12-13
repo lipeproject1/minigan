@@ -167,7 +167,7 @@ footer a{color:#fff}
 
 <footer>
   <div>© <span id="yr"></span> Mini Gan Isroel</div>
-  <div style="margin-top:6px"><a href="privacidad.html">Privacidad</a> · <a href="madrijot.html">Soy madrija</a> · <a href="oficina.html">Oficina</a></div>
+  <div style="margin-top:6px"><a href="privacidad.html">Privacidad</a> · <a href="oficina.html">Oficina</a></div>
 </footer>
 
 <div class="lb" id="lb" onclick="if(event.target===this)lbClose()">
@@ -239,7 +239,6 @@ function render(d) {
     if (wa.length >= 8) { if (!/^54/.test(wa)) wa = '549' + wa.replace(/^0/, ''); c.push('<div class="card"><div class="ic">💬</div><h3>WhatsApp</h3><a href="https://wa.me/' + wa + '" target="_blank" rel="noopener">' + esc(d.whatsapp) + '</a><div class="small">Tocá para escribirnos</div></div>'); }
   }
   if (d.email) c.push('<div class="card"><div class="ic">✉️</div><h3>Email</h3><a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a></div>');
-  c.push('<div class="card"><div class="ic">🧑‍🏫</div><h3>¿Querés ser madrija?</h3><a href="madrijot.html">Anotate acá</a></div>');
   document.getElementById('cont').innerHTML = c.join('');
 }
 
