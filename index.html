@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc|sobre)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
+<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc|sobre|fechas)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
 <meta charset="utf-8">
 <title>Mini Gan Isroel — Colonia de verano</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,7 +38,7 @@ a{color:var(--teal)}
 nav.bar{position:sticky;top:0;z-index:5;background:rgba(253,248,239,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav.bar .wrap{display:flex;gap:2px;align-items:center;justify-content:center;padding:8px 6px}
 nav.bar a{text-decoration:none;font-weight:700;color:var(--teal2);padding:6px 9px;border-radius:99px;font-size:.95rem;white-space:nowrap}
-@media (max-width:430px){nav.bar a{padding:6px 6px;font-size:.86rem}}
+@media (max-width:520px){nav.bar .wrap{justify-content:flex-start;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}nav.bar .wrap::-webkit-scrollbar{display:none}nav.bar a{padding:6px 8px;font-size:.9rem}}
 nav.bar a:hover{background:var(--sky)}
 nav.bar a.cta{background:var(--sun);color:#fff}
 /* inscripción */
@@ -72,6 +72,11 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .sobre{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:6px 22px;font-size:1.05rem}
 .sobre p{margin:14px 0}
 .sobre .lema{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:1.3rem;color:var(--sun);line-height:1.25}
+#fechas .card{display:flex;gap:14px;align-items:center;padding:14px 18px}
+#fechas .ic{font-size:2.2rem}
+#fechas h3{margin:0 0 2px}
+.flyer{display:block;margin:18px auto 0;border:0;padding:0;background:none;cursor:zoom-in;max-width:420px;width:100%}
+.flyer img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 .empty{background:#fff;border:2px dashed var(--line);border-radius:20px;padding:30px;text-align:center;color:var(--mut)}
 /* contacto */
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
@@ -116,8 +121,18 @@ footer a{color:#fff}
 </div>
 
 <nav class="bar"><div class="wrap">
-  <a href="#sobre">Colonia</a><a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="#insc">Inscripción</a>
+  <a href="#fechas">Fechas</a><a href="#sobre">Colonia</a><a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="#insc">Inscripción</a>
 </div></nav>
+
+<section id="fechas"><div class="wrap">
+  <h2>Fechas y horarios</h2>
+  <div class="cards">
+    <div class="card"><div class="ic">🕙</div><div><h3>Horario</h3><div>De 10:00 a 16:00 hs</div><div class="small">Boulogne Sur Mer 626</div></div></div>
+    <div class="card"><div class="ic">🌼</div><div><h3>Gan</h3><div>Del 4 al 29 de enero</div><div class="small">25 de Teves a 21 de Shevat</div></div></div>
+    <div class="card"><div class="ic">🎒</div><div><h3>Primaria y V.I.P.</h3><div>Del 11 al 29 de enero</div><div class="small">3 al 21 de Shevat</div></div></div>
+  </div>
+  <button class="flyer" onclick="lbFlyer()" aria-label="Ver el flyer"><img src="fotos/flyer.jpg" loading="lazy" alt="Flyer Colonia Mini Gan Isroel 5787"></button>
+</div></section>
 
 <section id="sobre"><div class="wrap">
   <h2>Sobre la colonia</h2>
@@ -173,6 +188,7 @@ function renderGal() {
   document.getElementById('galFix').innerHTML = h;
   document.getElementById('galMore').style.display = galAll || GAL_N <= 8 ? 'none' : '';
 }
+function lbFlyer() { LB.urls = [{ src: 'fotos/flyer.jpg' }]; LB.i = 0; lbShow(); document.getElementById('lb').classList.add('on'); }
 function lbStatic(i) { LB.urls = []; for (var k = 1; k <= GAL_N; k++) LB.urls.push({ src: galUrl(k) }); LB.i = i - 1; lbShow(); document.getElementById('lb').classList.add('on'); }
 var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
