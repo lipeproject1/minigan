@@ -1560,6 +1560,10 @@ function renderSettings(pin) {
   h += '<div class="card"><h2>💵 Descuento por pagar en efectivo</h2><p class="small muted">Los padres ven en la página de pago: "si pagás en efectivo hasta el … tenés un …% de descuento extra". Al día siguiente el aviso desaparece solo. El descuento se lo das en la ficha de la familia con 🎁 Regalo.</p><div class="grid2">' +
     fld('Hasta el día (inclusive)', 'deH', String(cfgv('DescuentoEfectivoHasta') || '').substring(0, 10), 'type="date"') + fld('Descuento %', 'deP', cfgv('DescuentoEfectivoPct') || '5', 'inputmode="decimal"') + '</div>' +
     '<div class="actions"><button class="btn sm" onclick="saveDescEf(this)">Guardar</button><button class="btn ghost sm" onclick="$(\'#deH\').value=\'\';saveDescEf(this)">Quitar el aviso</button></div></div>';
+  h += '<div class="card"><h2>🔔 Aviso de comprobantes</h2><p class="small muted">Cuando una familia sube un comprobante de transferencia, llega un mail con el comprobante adjunto, para confirmarlo, revisarlo y mandar el carnet.</p>' +
+    '<label class="chk' + (String(cfgv('AvisoComprobantes')).toUpperCase() !== 'NO' ? ' on' : '') + '"><input type="checkbox" id="acOn" ' + (String(cfgv('AvisoComprobantes')).toUpperCase() !== 'NO' ? 'checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)"><span>Mandar el aviso</span></label>' +
+    fld('A quién (emails separados por coma)', 'acA', cfgv('AvisoComprobantesA') || '', 'placeholder="Vacío = a las directoras"') +
+    '<div class="actions"><button class="btn sm" onclick="saveAvisoComp(this)">Guardar</button></div></div>';
   h += '<div class="card"><h2>Configuración</h2>' + d.config.map(function (c, i) {
     var long = String(c.valor).length > 60 || /\n/.test(c.valor);
     return '<label>' + esc(c.clave) + '</label>' + (long ? '<textarea id="cf' + i + '" rows="5">' + esc(c.valor) + '</textarea>' : '<input id="cf' + i + '" value="' + esc(c.valor) + '">') + '<div class="tiny muted">' + esc(c.descripcion) + '</div>';
@@ -1653,6 +1657,7 @@ function saveTar(btn, i, original) {
 }
 function delTar(rol) { if (!confirm('¿Borrar la tarifa de ' + rol + '? (no cambia los sueldos ya cargados)')) return; call('saveTarifa', { original: rol, rol: rol, borrar: true }).then(function (d) { SET = d; renderSettings(); toast('Borrada'); }).catch(fail); }
 function dolarAhora(btn) { busy(btn, call('dolarAhora')).then(function (d) { SET = d; renderSettings(); toast('Dólar actualizado'); }).catch(fail); }
+function saveAvisoComp(btn) { busy(btn, call('saveConfig', { items: [{ clave: 'AvisoComprobantes', valor: $('#acOn').checked ? 'SI' : 'NO' }, { clave: 'AvisoComprobantesA', valor: v('acA') }] })).then(function (d) { SET = d; renderSettings(); toast('Guardado ✓'); }).catch(fail); }
 function saveDescEf(btn) { busy(btn, call('saveConfig', { items: [{ clave: 'DescuentoEfectivoHasta', valor: v('deH') }, { clave: 'DescuentoEfectivoPct', valor: v('deP') || '5' }] })).then(function (d) { SET = d; renderSettings(); toast('Guardado ✓'); }).catch(fail); }
 function saveCfg(btn) { busy(btn, call('saveConfig', { items: SET.config.map(function (c, i) { return { clave: c.clave, valor: $('#cf' + i).value }; }) })).then(function (d) { SET = d; loadMeta(); renderSettings(); toast('Configuración guardada'); }).catch(fail); }
 function saveAcc(btn, i, id) {
