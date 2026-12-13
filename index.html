@@ -80,6 +80,8 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 #fechas h3{margin:0 0 2px}
 .flyer{display:block;margin:18px auto 0;border:0;padding:0;background:none;cursor:zoom-in;max-width:420px;width:100%}
 .flyer img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.wa{display:flex;align-items:center;justify-content:center;gap:10px;background:#6fcf73;color:#fff;text-decoration:none;font-weight:800;font-size:1.35rem;padding:16px 20px;border-radius:16px;margin-top:8px;box-shadow:0 4px 0 #4fae55}
+.wa:active{transform:translateY(2px);box-shadow:0 2px 0 #4fae55}
 .empty{background:#fff;border:2px dashed var(--line);border-radius:20px;padding:30px;text-align:center;color:var(--mut)}
 /* contacto */
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
@@ -241,7 +243,7 @@ function render(d) {
   if (d.oficina) c.push('<div class="card"><div class="ic">🏢</div><h3>Oficina</h3><div>' + esc(d.oficina) + '</div></div>');
   if (d.whatsapp) {
     var wa = String(d.whatsapp).replace(/\D/g, '');
-    if (wa.length >= 8) { if (!/^54/.test(wa)) wa = '549' + wa.replace(/^0/, ''); c.push('<div class="card"><div class="ic">💬</div><h3>WhatsApp</h3><a href="https://wa.me/' + wa + '" target="_blank" rel="noopener">' + esc(d.whatsapp) + '</a><div class="small">Tocá para escribirnos</div></div>'); }
+    if (wa.length >= 8) { if (!/^54/.test(wa)) wa = '549' + wa.replace(/^0/, ''); c.push('<div class="card"><h3>Escribinos</h3><a class="wa" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">WhatsApp <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.5-4.2A8.5 8.5 0 1 1 20.5 11.6z"/><path d="M9.2 8.4c.2-.4.5-.4.8-.4h.5c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .5-.1.6l-.6.7c.6 1.2 1.6 2.2 2.8 2.8l.7-.6c.2-.1.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.5c0 .3 0 .6-.4.8-.6.4-1.5.6-2.4.3-2.3-.8-4.2-2.7-5-5-.3-.9-.1-1.8.3-2.4z" fill="#fff" stroke="none"/></svg></a><div class="small" style="margin-top:8px;text-align:center">' + esc(d.whatsapp) + '</div></div>'); }
   }
   if (d.email) c.push('<div class="card"><div class="ic">✉️</div><h3>Email</h3><a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a></div>');
   document.getElementById('cont').innerHTML = c.join('');
