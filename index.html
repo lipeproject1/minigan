@@ -83,7 +83,8 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .flyer img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:#6fcf73;color:#fff;text-decoration:none;font-weight:800;font-size:1.35rem;padding:16px 20px;border-radius:16px;margin-top:8px;box-shadow:0 4px 0 #4fae55}
 .wa:active{transform:translateY(2px);box-shadow:0 2px 0 #4fae55}
-.donar{text-align:center;padding:22px}
+.donar{text-align:center;padding:22px;margin-top:16px}
+.donabtn{font-size:1.5rem;padding:16px 46px;letter-spacing:.04em}
 .donar .alias{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:2rem;color:var(--teal2);margin:6px 0;word-break:break-all}
 .donar .btn{margin-top:14px}
 .qr{display:block;margin:0 auto;border:0;padding:0;background:none;cursor:zoom-in;max-width:300px;width:100%}
@@ -175,7 +176,8 @@ footer a{color:#fff}
 <section id="donar" style="display:none"><div class="wrap">
   <h2>Doná a la colonia</h2>
   <p class="lead">Tu ayuda hace posible que más chicos vivan un verano inolvidable. ¡Gracias!</p>
-  <div class="card donar">
+  <div style="text-align:center"><button class="btn donabtn" id="dBtn" onclick="abrirDonar()">💛 DONÁ</button></div>
+  <div class="card donar" id="dBody" style="display:none">
     <div class="small">Transferí a esta cuenta:</div>
     <div class="alias" id="dAlias"></div>
     <div class="small" id="dTit"></div>
@@ -216,6 +218,14 @@ function renderGal() {
   document.getElementById('galFix').innerHTML = h;
   document.getElementById('galMore').style.display = galAll || GAL_N <= 8 ? 'none' : '';
 }
+function abrirDonar(soloAbrir) {
+  var b = document.getElementById('dBody'), btn = document.getElementById('dBtn');
+  var abrir = soloAbrir || b.style.display === 'none';
+  b.style.display = abrir ? '' : 'none';
+  btn.textContent = abrir ? '✕ Cerrar' : '💛 DONÁ';
+}
+document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#donar"]'); if (a) abrirDonar(true); });
+if (location.hash === '#donar') setTimeout(function () { abrirDonar(true); }, 300);
 function copiarAlias() {
   var a = (D && D.donar && D.donar.alias) || '', b = document.getElementById('dCopy');
   var ok = function () { b.textContent = '✓ Alias copiado'; setTimeout(function () { b.textContent = '📋 Copiar alias'; }, 2500); };
