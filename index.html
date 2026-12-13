@@ -85,6 +85,8 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .donar{text-align:center;padding:22px}
 .donar .alias{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:2rem;color:var(--teal2);margin:6px 0;word-break:break-all}
 .donar .btn{margin-top:14px}
+.qr{display:block;margin:0 auto;border:0;padding:0;background:none;cursor:zoom-in;max-width:300px;width:100%}
+.qr img{width:100%;border-radius:14px;box-shadow:0 8px 22px rgba(0,0,0,.12)}
 .empty{background:#fff;border:2px dashed var(--line);border-radius:20px;padding:30px;text-align:center;color:var(--mut)}
 /* contacto */
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
@@ -176,6 +178,8 @@ footer a{color:#fff}
     <div class="alias" id="dAlias"></div>
     <div class="small" id="dTit"></div>
     <button class="btn alt" id="dCopy" onclick="copiarAlias()">📋 Copiar alias</button>
+    <div class="small" style="margin:22px 0 10px">o escaneá el QR con Mercado Pago (también con tarjeta o en cuotas):</div>
+    <button class="qr" onclick="lbQr()" aria-label="Ver el QR grande"><img src="fotos/qr-donar.png" loading="lazy" alt="QR de Mercado Pago para donar a la colonia"></button>
   </div>
 </div></section>
 
@@ -216,6 +220,7 @@ function copiarAlias() {
   if (navigator.clipboard) navigator.clipboard.writeText(a).then(ok, function () { prompt('Copiá el alias:', a); });
   else prompt('Copiá el alias:', a);
 }
+function lbQr() { LB.urls = [{ src: 'fotos/qr-donar.png' }]; LB.i = 0; lbShow(); document.getElementById('lb').classList.add('on'); }
 function lbFlyer() { LB.urls = [{ src: 'fotos/flyer.jpg' }]; LB.i = 0; lbShow(); document.getElementById('lb').classList.add('on'); }
 function lbStatic(i) { LB.urls = []; for (var k = 1; k <= GAL_N; k++) LB.urls.push({ src: galUrl(k) }); LB.i = i - 1; lbShow(); document.getElementById('lb').classList.add('on'); }
 var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
