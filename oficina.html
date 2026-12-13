@@ -314,6 +314,7 @@ var TABS = [
   ['becas', 'Becas', ['directora']],
   ['donaciones', 'Donaciones', ['directora']],
   ['comparar', 'Comparar precios', ['directora']],
+  ['web', 'Página web', ['directora', 'secretaria', 'jefa']],
   ['finanzas', 'Finanzas', ['directora']],
   ['ajustes', 'Ajustes', ['directora']],
   ['archivos', 'Archivos', ['directora', 'secretaria', 'jefa']]
@@ -1284,6 +1285,67 @@ function rinsAll(btn) {
   var ids = []; RINS.forEach(function (f) { f.inscripciones.forEach(function (k) { ids.push(k.id); }); });
   busy(btn, call('marcarInscRevisada', { ids: ids })).then(function (l) { RINS = l; renderRins(); toast('Listo ✓'); }).catch(fail);
 }
+
+/* ---------- Página web: novedades y fotos ---------- */
+var NV = null, NV_FOTOS = [], NV_EDIT = null;
+function fotoUrl(id, w) { return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w' + (w || 600); }
+function fotoImg(id, w, extra) { return '<img src="' + fotoUrl(id, w) + '" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 600) + '\'}" ' + (extra || '') + '>'; }
+VIEWS.web = function () { call('newsList').then(function (d) { NV = d; renderNV(); }).catch(fail); };
+function renderNV(edit) {
+  NV_EDIT = edit || null; NV_FOTOS = edit ? edit.fotos.slice() : [];
+  var e = edit || {};
+  var h = '<div class="card"><h2>' + (e.id ? '✏️ Corregir novedad' : '📰 Nueva novedad') + '</h2>' +
+    '<p class="small muted">Lo que publiques aparece en <a href="' + esc(NV.sitio) + '" target="_blank">' + esc(NV.sitio.replace(/^https?:\/\//, '')) + '</a>. Las fotos son públicas: las puede ver cualquiera.</p>' +
+    fld('Título', 'nvT', e.titulo || '', 'placeholder="Ej: ¡Primer día de colonia!"') +
+    '<label>Texto (opcional)</label><textarea id="nvX" rows="4" placeholder="Contá qué pasó…">' + esc(e.texto || '') + '</textarea>' +
+    '<div class="grid2">' + fld('Fecha', 'nvF', e.fecha || today(), 'type="date"') +
+    sel('¿Se ve en la página?', 'nvP', [['SI', 'Sí, publicada'], ['NO', 'No todavía (borrador)']], e.id && !e.publicada ? 'NO' : 'SI') + '</div>' +
+    '<label>Fotos</label><input type="file" id="nvFile" accept="image/*" multiple onchange="nvAddFiles(this)">' +
+    '<div id="nvProg" class="small muted"></div><div class="thumbs" id="nvThumbs"></div>' +
+    '<div class="actions"><button class="btn acc" id="nvSave" onclick="saveNV(this)">' + (e.id ? 'Guardar cambios' : 'Publicar') + '</button>' +
+    (e.id ? '<button class="btn ghost" onclick="renderNV()">Cancelar</button>' : '') + '</div></div>';
+  h += '<div class="card"><h3>Publicadas</h3>' + (NV.novedades.length ? NV.novedades.map(function (n) {
+    return '<div class="kid"><div class="kid-h"><div><b>' + esc(n.titulo || '(sin título)') + '</b>' + (n.publicada ? '' : ' <span class="pill">borrador</span>') +
+      '<div class="small muted">' + fdate(n.fecha) + ' · ' + n.fotos.length + ' foto' + (n.fotos.length === 1 ? '' : 's') + (n.autor ? ' · ' + esc(n.autor) : '') + '</div></div>' +
+      '<span style="white-space:nowrap"><button class="btn ghost sm" onclick="nvEdit(\'' + n.id + '\')">✏️</button><button class="btn ghost sm" onclick="nvDel(\'' + n.id + '\')">🗑️</button></span></div>' +
+      (n.texto ? '<div class="small" style="white-space:pre-wrap;margin-top:4px">' + esc(n.texto) + '</div>' : '') +
+      (n.fotos.length ? '<div class="thumbs">' + n.fotos.slice(0, 8).map(function (f) { return fotoImg(f, 200); }).join('') + '</div>' : '') + '</div>';
+  }).join('') : '<p class="muted">Todavía no hay novedades.</p>') + '</div>';
+  if (USER.rol === 'directora') h += '<div class="card"><h3>✍️ Textos de la página</h3>' +
+    '<label>Bienvenida</label><textarea id="nvB" rows="3">' + esc(NV.bienvenida) + '</textarea>' +
+    '<div class="actions"><button class="btn" onclick="saveNVCfg(this)">Guardar</button></div></div>';
+  $('#view').innerHTML = h;
+  nvThumbs();
+  if (edit) window.scrollTo(0, 0);
+}
+function nvThumbs() {
+  $('#nvThumbs').innerHTML = NV_FOTOS.map(function (f, i) {
+    return '<span style="position:relative;display:inline-block">' + fotoImg(f, 200) +
+      '<button class="btn ghost sm" style="position:absolute;top:-6px;right:-6px;padding:2px 7px;background:#fff" onclick="NV_FOTOS.splice(' + i + ',1);nvThumbs()">✕</button></span>';
+  }).join('');
+}
+function nvAddFiles(inp) {
+  var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
+  if (!files.length) return;
+  var btn = $('#nvSave'); btn.disabled = true;
+  var n = 0, prog = $('#nvProg');
+  var next = function () {
+    if (!files.length) { prog.textContent = n ? '✓ ' + n + ' foto' + (n === 1 ? '' : 's') + ' subida' + (n === 1 ? '' : 's') : ''; btn.disabled = false; return; }
+    var f = files.shift();
+    prog.textContent = 'Subiendo foto ' + (n + 1) + '… (quedan ' + files.length + ')';
+    readFile(f, 1600).then(function (r) { return call('newsPhoto', { foto: { mime: r.mime, data: r.data } }); })
+      .then(function (d) { NV_FOTOS.push(d.id); n++; nvThumbs(); next(); })
+      .catch(function (e) { fail(e); next(); });
+  };
+  next();
+}
+function nvEdit(id) { renderNV(NV.novedades.filter(function (n) { return n.id === id; })[0]); }
+function saveNV(btn) {
+  busy(btn, call('saveNews', { id: NV_EDIT ? NV_EDIT.id : '', titulo: v('nvT'), texto: v('nvX'), fecha: v('nvF'), publicada: v('nvP') !== 'NO', fotos: NV_FOTOS }))
+    .then(function (d) { NV = d; renderNV(); toast('Guardado ✓ (en la página puede tardar unos minutos)'); }).catch(fail);
+}
+function nvDel(id) { if (!confirm('¿Borrar esta novedad y sus fotos?')) return; call('deleteNews', { id: id }).then(function (d) { NV = d; renderNV(); }).catch(fail); }
+function saveNVCfg(btn) { busy(btn, call('newsConfig', { SitioBienvenida: v('nvB') })).then(function (d) { NV = d; renderNV(); toast('Guardado ✓'); }).catch(fail); }
 
 /* ---------- Comparar precios (solo directora) ---------- */
 var PB = null, PB_Q = '';
