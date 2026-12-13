@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc|sobre|fechas)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
+<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc|sobre|fechas|donar)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
 <meta charset="utf-8">
 <title>Mini Gan Isroel — Colonia de verano</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,7 +48,7 @@ nav.bar a.cta{background:var(--sun);color:#fff}
 .insc{margin:-46px auto 0;position:relative;z-index:2;max-width:640px;background:#fff;border-radius:22px;padding:22px;text-align:center;box-shadow:0 14px 40px rgba(15,110,110,.15);border:1px solid var(--line)}
 .insc h2{font-size:1.6rem;color:var(--teal2)}
 .insc p{margin:.4em 0 1em;color:var(--mut)}
-.btn{display:inline-block;background:var(--sun);color:#fff;text-decoration:none;font-weight:800;font-size:1.1rem;padding:13px 26px;border-radius:14px;box-shadow:0 6px 0 #c96a12;transition:transform .1s}
+.btn{display:inline-block;border:0;cursor:pointer;font-family:inherit;background:var(--sun);color:#fff;text-decoration:none;font-weight:800;font-size:1.1rem;padding:13px 26px;border-radius:14px;box-shadow:0 6px 0 #c96a12;transition:transform .1s}
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #c96a12}
 .btn.alt{background:var(--teal);box-shadow:0 6px 0 var(--teal2)}
 .links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
@@ -82,6 +82,9 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .flyer img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:#6fcf73;color:#fff;text-decoration:none;font-weight:800;font-size:1.35rem;padding:16px 20px;border-radius:16px;margin-top:8px;box-shadow:0 4px 0 #4fae55}
 .wa:active{transform:translateY(2px);box-shadow:0 2px 0 #4fae55}
+.donar{text-align:center;padding:22px}
+.donar .alias{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:2rem;color:var(--teal2);margin:6px 0;word-break:break-all}
+.donar .btn{margin-top:14px}
 .empty{background:#fff;border:2px dashed var(--line);border-radius:20px;padding:30px;text-align:center;color:var(--mut)}
 /* contacto */
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
@@ -122,6 +125,7 @@ footer a{color:#fff}
       <a class="btn alt" id="bInscO" href="inscripcion.html?c=otra">✏️ Otras familias</a>
     </div>
     <p class="small" style="margin-top:14px">¿Ya te inscribiste? Con el mismo botón podés ver tu inscripción y tus pagos.</p>
+    <p id="iDonar" style="display:none;margin:10px 0 0"><a href="#donar" style="font-weight:800">💛 Doná a la colonia</a></p>
   </div>
 </div>
 
@@ -164,6 +168,17 @@ footer a{color:#fff}
   <div id="feed"><div class="load">Cargando novedades…</div></div>
 </div></section>
 
+<section id="donar" style="display:none"><div class="wrap">
+  <h2>Doná a la colonia</h2>
+  <p class="lead">Tu ayuda hace posible que más chicos vivan un verano inolvidable. ¡Gracias!</p>
+  <div class="card donar">
+    <div class="small">Transferí a esta cuenta:</div>
+    <div class="alias" id="dAlias"></div>
+    <div class="small" id="dTit"></div>
+    <button class="btn alt" id="dCopy" onclick="copiarAlias()">📋 Copiar alias</button>
+  </div>
+</div></section>
+
 <section id="contacto"><div class="wrap">
   <h2>Contacto</h2>
   <p class="lead">Estamos para ayudarte.</p>
@@ -172,7 +187,7 @@ footer a{color:#fff}
 
 <footer>
   <div>© <span id="yr"></span> Mini Gan Isroel</div>
-  <div style="margin-top:6px"><a href="privacidad.html">Privacidad</a> · <a href="oficina.html">Oficina</a></div>
+  <div style="margin-top:6px"><a href="#donar" id="fDonar" style="display:none">Doná a la colonia</a> · <a href="privacidad.html">Privacidad</a> · <a href="oficina.html">Oficina</a></div>
 </footer>
 
 <a class="fab hide" id="fab" href="#insc">✏️ Inscribirme</a>
@@ -194,6 +209,12 @@ function renderGal() {
   for (var i = 1; i <= n; i++) h += '<button onclick="lbStatic(' + i + ')" aria-label="Ver foto"><img src="' + galUrl(i, true) + '" loading="lazy" alt="Mini Gan Isroel"></button>';
   document.getElementById('galFix').innerHTML = h;
   document.getElementById('galMore').style.display = galAll || GAL_N <= 8 ? 'none' : '';
+}
+function copiarAlias() {
+  var a = (D && D.donar && D.donar.alias) || '', b = document.getElementById('dCopy');
+  var ok = function () { b.textContent = '✓ Alias copiado'; setTimeout(function () { b.textContent = '📋 Copiar alias'; }, 2500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(a).then(ok, function () { prompt('Copiá el alias:', a); });
+  else prompt('Copiá el alias:', a);
 }
 function lbFlyer() { LB.urls = [{ src: 'fotos/flyer.jpg' }]; LB.i = 0; lbShow(); document.getElementById('lb').classList.add('on'); }
 function lbStatic(i) { LB.urls = []; for (var k = 1; k <= GAL_N; k++) LB.urls.push({ src: galUrl(k) }); LB.i = i - 1; lbShow(); document.getElementById('lb').classList.add('on'); }
@@ -239,6 +260,13 @@ function render(d) {
     document.getElementById('bInscO').textContent = 'Ver mi inscripción (otras familias)';
   }
   renderFeed();
+  if (d.donar && d.donar.alias) {
+    document.getElementById('donar').style.display = '';
+    document.getElementById('dAlias').textContent = d.donar.alias;
+    document.getElementById('dTit').textContent = [d.donar.titular ? 'Titular: ' + d.donar.titular : '', d.donar.tipo].filter(String).join(' · ');
+    var fl = document.getElementById('fDonar'); if (fl) fl.style.display = '';
+    document.getElementById('iDonar').style.display = '';
+  }
   var c = [];
   if (d.oficina) c.push('<div class="card"><div class="ic">🏢</div><h3>Oficina</h3><div>' + esc(d.oficina) + '</div></div>');
   if (d.whatsapp) {
