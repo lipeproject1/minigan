@@ -17,7 +17,7 @@
 :root{--teal:#0f6e6e;--teal2:#0b5050;--sun:#f08a24;--sun2:#f6b73c;--leaf:#2f8a3b;--sky:#e9f6f4;--cream:#fdf8ef;--ink:#1f2a2c;--mut:#5d6a6d;--line:#eadfcb}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-html,body{overflow-x:hidden}
+body{overflow-x:clip}
 body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.55 Nunito,-apple-system,"Segoe UI",Roboto,sans-serif}
 h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.1;margin:0}
 a{color:var(--teal)}
@@ -38,7 +38,10 @@ a{color:var(--teal)}
 nav.bar{position:sticky;top:0;z-index:5;background:rgba(253,248,239,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav.bar .wrap{display:flex;gap:2px;align-items:center;justify-content:center;padding:8px 6px}
 nav.bar a{text-decoration:none;font-weight:700;color:var(--teal2);padding:6px 9px;border-radius:99px;font-size:.95rem;white-space:nowrap}
-@media (max-width:520px){nav.bar .wrap{justify-content:flex-start;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}nav.bar .wrap::-webkit-scrollbar{display:none}nav.bar a{padding:6px 8px;font-size:.9rem}}
+@media (max-width:520px){nav.bar .wrap{justify-content:space-between;padding:8px 4px}nav.bar a{padding:6px 4px;font-size:.86rem}nav.bar a.cta{display:none}}
+.fab{display:none;position:fixed;right:14px;bottom:16px;z-index:8;background:var(--sun);color:#fff;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:99px;box-shadow:0 8px 22px rgba(0,0,0,.25);transition:opacity .3s}
+.fab.hide{opacity:0;pointer-events:none}
+@media (max-width:520px){.fab{display:block}}
 nav.bar a:hover{background:var(--sky)}
 nav.bar a.cta{background:var(--sun);color:#fff}
 /* inscripción */
@@ -127,9 +130,9 @@ footer a{color:#fff}
 <section id="fechas"><div class="wrap">
   <h2>Fechas y horarios</h2>
   <div class="cards">
-    <div class="card"><div class="ic">🕙</div><div><h3>Horario</h3><div>Lunes a jueves de 10:00 a 16:00 hs</div><div>Viernes de 10:00 a 15:00 hs</div><div class="small">Boulogne Sur Mer 626</div></div></div>
     <div class="card"><div class="ic">🌼</div><div><h3>Gan</h3><div>Del 4 al 29 de enero</div><div class="small">25 de Teves a 21 de Shevat</div></div></div>
     <div class="card"><div class="ic">🎒</div><div><h3>Primaria y V.I.P.</h3><div>Del 11 al 29 de enero</div><div class="small">3 al 21 de Shevat</div></div></div>
+    <div class="card"><div class="ic">🕙</div><div><h3>Horario de colonia</h3><div>Lunes a jueves de 10:00 a 16:00 hs</div><div>Viernes de 10:00 a 15:00 hs</div><div class="small">Boulogne Sur Mer 626</div></div></div>
   </div>
   <button class="flyer" onclick="lbFlyer()" aria-label="Ver el flyer"><img src="fotos/flyer.jpg" loading="lazy" alt="Flyer Colonia Mini Gan Isroel 5787"></button>
 </div></section>
@@ -169,6 +172,8 @@ footer a{color:#fff}
   <div>© <span id="yr"></span> Mini Gan Isroel</div>
   <div style="margin-top:6px"><a href="privacidad.html">Privacidad</a> · <a href="oficina.html">Oficina</a></div>
 </footer>
+
+<a class="fab hide" id="fab" href="#insc">✏️ Inscribirme</a>
 
 <div class="lb" id="lb" onclick="if(event.target===this)lbClose()">
   <img id="lbImg" alt="">
@@ -279,6 +284,12 @@ document.addEventListener('keydown', function (e) { if (!document.getElementById
   };
   show();
   if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) setInterval(show, 6000);
+})();
+// botón flotante de inscripción (en el celu), oculto mientras se ve el cuadro de inscripción
+(function () {
+  var fab = document.getElementById('fab'), box = document.getElementById('insc');
+  var upd = function () { var r = box.getBoundingClientRect(); fab.classList.toggle('hide', r.bottom > 0 && r.top < innerHeight); };
+  addEventListener('scroll', upd, { passive: true }); upd();
 })();
 renderGal();
 load();
