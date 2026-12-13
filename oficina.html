@@ -1358,7 +1358,8 @@ function renderNV(edit) {
       (n.fotos.length ? '<div class="thumbs">' + n.fotos.slice(0, 8).map(function (f) { return fotoImg(f, 200); }).join('') + '</div>' : '') + '</div>';
   }).join('') : '<p class="muted">Todavía no hay novedades.</p>') + '</div>';
   if (USER.rol === 'directora') h += '<div class="card"><h3>✍️ Textos de la página</h3>' +
-    '<label>Bienvenida</label><textarea id="nvB" rows="3">' + esc(NV.bienvenida) + '</textarea>' +
+    '<label>Frase de bienvenida (arriba de todo)</label><textarea id="nvB" rows="2">' + esc(NV.bienvenida) + '</textarea>' +
+    '<label>Sobre la colonia (cada renglón es un párrafo)</label><textarea id="nvS" rows="10">' + esc(NV.sobre || '') + '</textarea>' +
     '<div class="actions"><button class="btn" onclick="saveNVCfg(this)">Guardar</button></div></div>';
   $('#view').innerHTML = h;
   nvThumbs();
@@ -1391,7 +1392,7 @@ function saveNV(btn) {
     .then(function (d) { NV = d; renderNV(); toast('Guardado ✓ (en la página puede tardar unos minutos)'); }).catch(fail);
 }
 function nvDel(id) { if (!confirm('¿Borrar esta novedad y sus fotos?')) return; call('deleteNews', { id: id }).then(function (d) { NV = d; renderNV(); }).catch(fail); }
-function saveNVCfg(btn) { busy(btn, call('newsConfig', { SitioBienvenida: v('nvB') })).then(function (d) { NV = d; renderNV(); toast('Guardado ✓'); }).catch(fail); }
+function saveNVCfg(btn) { busy(btn, call('newsConfig', { SitioBienvenida: v('nvB'), SitioSobre: v('nvS') })).then(function (d) { NV = d; renderNV(); toast('Guardado ✓'); }).catch(fail); }
 
 /* ---------- Comparar precios (solo directora) ---------- */
 var PB = null, PB_Q = '';
