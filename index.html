@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
+<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
 <meta charset="utf-8">
 <title>Mini Gan Isroel — Colonia de verano</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -46,7 +46,9 @@ nav.bar a.cta{background:var(--sun);color:#fff}
 .btn{display:inline-block;background:var(--sun);color:#fff;text-decoration:none;font-weight:800;font-size:1.1rem;padding:13px 26px;border-radius:14px;box-shadow:0 6px 0 #c96a12;transition:transform .1s}
 .btn:active{transform:translateY(3px);box-shadow:0 3px 0 #c96a12}
 .btn.alt{background:var(--teal);box-shadow:0 6px 0 var(--teal2)}
-.links{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.links{flex-direction:column;align-items:center}
+.links .btn{width:100%;max-width:340px}
 .small{font-size:.9rem;color:var(--mut)}
 section{padding:46px 0 10px}
 section > .wrap > h2{font-size:2rem;color:var(--teal2);margin-bottom:4px}
@@ -100,13 +102,16 @@ footer a{color:#fff}
   <div class="insc" id="insc">
     <h2>Inscripción <span id="temp"></span></h2>
     <p id="inscTxt">Inscribí a tus hijos en pocos minutos desde el celular.</p>
-    <div class="links"><a class="btn" id="bInsc" href="inscripcion.html">✏️ Inscribirme</a></div>
+    <div class="links">
+      <a class="btn" id="bInsc" href="inscripcion.html">✏️ Familias de Oholey Jinuj</a>
+      <a class="btn alt" id="bInscO" href="inscripcion.html?c=otra">✏️ Otras familias</a>
+    </div>
     <p class="small" style="margin-top:14px">¿Ya te inscribiste? Con el mismo botón podés ver tu inscripción y tus pagos.</p>
   </div>
 </div>
 
 <nav class="bar"><div class="wrap">
-  <a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="inscripcion.html" id="bInsc2">Inscripción</a>
+  <a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="#insc">Inscripción</a>
 </div></nav>
 
 <section id="fotos"><div class="wrap">
@@ -186,7 +191,8 @@ function render(d) {
   document.getElementById('chips').innerHTML = chips.map(function (c) { return '<span class="chip">' + esc(c) + '</span>'; }).join('');
   if (!d.inscripcionAbierta) {
     document.getElementById('inscTxt').textContent = 'La inscripción está cerrada por ahora. Si ya te inscribiste, podés ver tu inscripción y tus pagos.';
-    document.getElementById('bInsc').textContent = 'Ver mi inscripción';
+    document.getElementById('bInsc').textContent = 'Ver mi inscripción (Oholey Jinuj)';
+    document.getElementById('bInscO').textContent = 'Ver mi inscripción (otras familias)';
   }
   renderFeed();
   var c = [];
