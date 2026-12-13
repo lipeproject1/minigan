@@ -303,6 +303,7 @@ var TABS = [
   ['inicio', 'Inicio', ['directora', 'secretaria', 'jefa']],
   ['revisarInsc', 'Inscripciones a revisar', ['directora', 'secretaria']],
   ['revisar', 'Revisar pagos', ['directora']],
+  ['carnets', 'Carnets', ['directora']],
   ['familias', 'Familias', ['directora', 'secretaria']],
   ['nueva', '+ Inscribir', ['directora', 'secretaria']],
   ['pagos', 'Pagos y cuentas', ['directora', 'secretaria']],
@@ -1284,6 +1285,51 @@ function rinsAll(btn) {
   if (!confirm('¿Marcar las ' + RINS.length + ' familias como revisadas?')) return;
   var ids = []; RINS.forEach(function (f) { f.inscripciones.forEach(function (k) { ids.push(k.id); }); });
   busy(btn, call('marcarInscRevisada', { ids: ids })).then(function (l) { RINS = l; renderRins(); toast('Listo ✓'); }).catch(fail);
+}
+
+/* ---------- Carnets enviados (solo dirección) ---------- */
+var CE = null, CE_Q = '', CE_SOLO = false;
+VIEWS.carnets = function () { call('carnetsEnviados').then(function (d) { CE = d; renderCE(); }).catch(fail); };
+function renderCE() {
+  $('#view').innerHTML = '<div class="card"><h2>🎟️ Carnets enviados</h2>' +
+    '<p class="small muted">Cada carnet que se mandó por mail, para revisar que esté bien. Tocá 📄 para ver el PDF exacto que recibió la familia.</p>' +
+    '<div class="small"><b>' + CE.total + '</b> chicos con carnet' + (CE.conAvisos ? ' · <span style="color:var(--warn)"><b>' + CE.conAvisos + '</b> para revisar</span>' : ' · ✅ ninguno con diferencias') + '</div>' +
+    '<input id="ceQ" placeholder="🔍 Buscar chico, familia, sala o email…" value="' + esc(CE_Q) + '" oninput="CE_Q=this.value;renderCEList()" style="margin-top:10px">' +
+    '<label class="chk' + (CE_SOLO ? ' on' : '') + '" style="margin-top:8px"><input type="checkbox" ' + (CE_SOLO ? 'checked' : '') + ' onchange="CE_SOLO=this.checked;this.parentNode.classList.toggle(\'on\',this.checked);renderCEList()"><span>Mostrar solo los que tienen diferencias</span></label>' +
+    '<div id="ceList"></div></div>';
+  renderCEList();
+}
+function renderCEList() {
+  var q = normTxt(CE_Q);
+  var list = CE.carnets.filter(function (c) {
+    if (CE_SOLO && !c.avisos.length) return false;
+    return !q || normTxt([c.nombre, c.apellido, c.sala, c.email].join(' ')).indexOf(q) >= 0;
+  });
+  if (!list.length) { $('#ceList').innerHTML = '<p class="muted">' + (CE.carnets.length ? 'No encontré nada.' : 'Todavía no se mandó ningún carnet.') + '</p>'; return; }
+  $('#ceList').innerHTML = list.map(function (c) {
+    var sem = c.semanas ? 'Sem ' + c.semanas.split(',').join(', ') : 'sin semanas';
+    return '<div class="kid"' + (c.avisos.length ? ' style="border-color:var(--warn);background:#fffaf0"' : '') + '><div class="kid-h"><div>' +
+      '<b>' + esc(c.nombre + ' ' + c.apellido) + '</b> <span class="pill pri">' + esc(c.sala || '—') + '</span> <span class="pill">' + esc(sem) + '</span>' +
+      (c.ultimo ? '' : ' <span class="pill">envío anterior</span>') + (c.reenvio ? ' <span class="pill">reenviado</span>' : '') +
+      '<div class="small muted">' + fdate(c.fecha) + ' ' + esc(c.fecha.slice(11)) + ' · ' + esc(c.email) + (c.enviadoPor ? ' · por ' + esc(c.enviadoPor) : '') + '</div>' +
+      (c.viejo ? '<div class="tiny muted">Mandado antes de que existiera esta pestaña: el PDF se arma con los datos de hoy.</div>' : '') +
+      c.avisos.map(function (a) { return '<div class="small" style="color:var(--warn)">⚠️ ' + esc(a) + '</div>'; }).join('') +
+      '</div><span style="white-space:nowrap"><button class="btn ghost sm" onclick="ceVer(this,\'' + c.id + '\',\'' + c.inscripcionId + '\')">📄</button>' +
+      '<button class="btn ghost sm" onclick="openFamily(\'' + c.familiaId + '\')">👪</button></span></div>' +
+      (c.avisos.length ? '<div class="tiny muted">Si hay que corregirlo, abrí la familia (👪) y tocá "Reenviar carnet".</div>' : '') + '</div>';
+  }).join('');
+}
+function ceVer(btn, id, insId) {
+  var w = null;
+  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">Cargando carnet…</p>'); } catch (e) { w = null; }
+  busy(btn, call('carnetVer', { id: id, inscripcionId: insId })).then(function (d) {
+    var bin = atob(d.data), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));
+    if (w && !w.closed) w.location.href = url;
+    else { var a = document.createElement('a'); a.href = url; a.download = d.nombre; document.body.appendChild(a); a.click(); a.remove(); }
+    if (!d.copia) toast('No había copia guardada: este carnet está armado con los datos de hoy');
+  }).catch(function (e) { if (w) try { w.close(); } catch (x) {} fail(e); });
 }
 
 /* ---------- Página web: novedades y fotos ---------- */
