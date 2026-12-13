@@ -91,7 +91,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 .modal>.box{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 14px 30px}
 @media(min-width:800px){.modal{align-items:center}.modal>.box{border-radius:20px}}
 .modal .close{float:right}
-@media print{.noprint{display:none!important}body{background:#fff}.card{border:0;box-shadow:none;padding:0}}
+.onlyprint{display:none}
+select.grp{padding:4px 6px;font-size:.85rem;min-width:92px}
+@media print{.noprint{display:none!important}.onlyprint{display:inline!important}body{background:#fff}.card{border:0;box-shadow:none;padding:0}}
 </style>
 
 <style>
@@ -877,23 +879,39 @@ function rejectPay(id) { var m = prompt('Motivo del rechazo (ej: no llegó la tr
 var LST = { sala: '', semana: '' };
 VIEWS.listas = function () {
   call('lists', { semana: LST.semana }).then(function (groups) {
-    var h = '<div class="card noprint"><div class="grid2">' + sel('Sala', 'lsS', [['', 'Todas las salas']].concat(groups.map(function (g) { return [g.sala, g.sala + ' (' + g.chicos.length + ')']; })), LST.sala, 'onchange="LST.sala=this.value;VIEWS.listas()"') +
+    var jefa = USER.rol === 'jefa';
+    if (LST.sala && !groups.some(function (g) { return g.sala === LST.sala; })) LST.sala = '';
+    var h = '<div class="card noprint">' + (jefa && USER.division ? '<p class="small muted" style="margin-top:0">Tu división: <b>' + esc(USER.division) + '</b></p>' : '') + '<div class="grid2">' + sel('Sala', 'lsS', [['', 'Todas las salas']].concat(groups.map(function (g) { return [g.sala, g.sala + ' (' + g.chicos.length + ')']; })), LST.sala, 'onchange="LST.sala=this.value;VIEWS.listas()"') +
       sel('Semana', 'lsW', [['', 'Todas']].concat(META.semanas.map(function (w) { return [w.numero, w.nombre + ' (' + fdate(w.desde).substring(0, 5) + ')']; })), LST.semana, 'onchange="LST.semana=this.value;VIEWS.listas()"') + '</div>' +
+      '<p class="small muted">Elegí el <b>grupo</b> de cada chico en la columna "Grupo": se guarda solo y la lista queda ordenada por grupo.</p>' +
       '<div class="actions"><button class="btn sec sm" onclick="window.print()">🖨️ Imprimir</button></div></div>';
+    var GR = ['', 'Grupo 1', 'Grupo 2', 'Grupo 3', 'Grupo 4', 'Grupo 5', 'Grupo 6', 'Grupo 7', 'Grupo 8'];
     groups.filter(function (g) { return !LST.sala || g.sala === LST.sala; }).forEach(function (g) {
       if (!g.chicos.length && !LST.sala) return;
-      h += '<div class="card" style="page-break-after:always"><h2>' + esc(g.sala) + ' <span class="muted small">' + g.chicos.length + ' chicos' + (LST.semana ? ' · Semana ' + LST.semana : '') + '</span></h2><div class="scroll"><table class="t att"><tr><th>#</th><th>Apellido</th><th>Nombre</th><th>Mamá / cel</th><th>Semanas</th><th>Notas</th>' +
-        (USER.rol !== 'jefa' ? '<th class="noprint">Pago</th>' : '') + '<th>L</th><th>M</th><th>M</th><th>J</th><th>V</th></tr>' +
+      var cuenta = {};
+      g.chicos.forEach(function (c) { if (c.grupo) cuenta[c.grupo] = (cuenta[c.grupo] || 0) + 1; });
+      var resumen = Object.keys(cuenta).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).map(function (k) { return esc(k) + ': ' + cuenta[k]; }).join(' · ');
+      h += '<div class="card" style="page-break-after:always"><h2>' + esc(g.sala) + ' <span class="muted small">' + g.chicos.length + ' chicos' + (LST.semana ? ' · Semana ' + LST.semana : '') + '</span></h2>' +
+        (resumen ? '<div class="small muted" style="margin:-4px 0 8px">' + resumen + '</div>' : '') +
+        '<div class="scroll"><table class="t att"><tr><th>#</th><th>Grupo</th><th>Apellido</th><th>Nombre</th>' + (jefa ? '' : '<th>Mamá / cel</th>') + '<th>Semanas</th>' + (jefa ? '' : '<th>Notas</th><th class="noprint">Pago</th>') + '<th>L</th><th>M</th><th>M</th><th>J</th><th>V</th></tr>' +
         g.chicos.map(function (c, i) {
-          return '<tr><td>' + (i + 1) + '</td><td>' + esc(c.apellido) + '</td><td><b>' + esc(c.nombre) + '</b></td><td>' + esc(c.mama || '') + '<div class="tiny"><a href="tel:' + esc(c.celMama) + '">' + esc(c.celMama || c.celPapa || '') + '</a></div></td>' +
-            '<td class="small">' + weeksTxt(c.semanas) + '</td><td class="small" style="color:var(--bad)">' + esc(c.alergias) + (c.retiraCon ? '<div class="muted">Retira: ' + esc(c.retiraCon) + '</div>' : '') + '</td>' +
-            (USER.rol !== 'jefa' ? '<td class="noprint">' + (c.saldo > 0 ? '<span class="pill bad">debe</span>' : '<span class="pill ok">ok</span>') + (c.carnet ? '' : ' <span class="pill warn">sin carnet</span>') + '</td>' : '') +
+          var opts = GR.indexOf(c.grupo) === -1 ? GR.concat([c.grupo]) : GR;
+          return '<tr><td>' + (i + 1) + '</td><td><select class="grp noprint" onchange="setGrupo(this,\'' + c.insId + '\')">' + opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === c.grupo ? ' selected' : '') + '>' + (o ? esc(o) : '—') + '</option>'; }).join('') + '</select><span class="onlyprint">' + esc(c.grupo || '') + '</span></td>' +
+            '<td>' + esc(c.apellido) + '</td><td><b>' + esc(c.nombre) + '</b></td>' +
+            (jefa ? '' : '<td>' + esc(c.mama || '') + '<div class="tiny"><a href="tel:' + esc(c.celMama) + '">' + esc(c.celMama || c.celPapa || '') + '</a></div></td>') +
+            '<td class="small">' + weeksTxt(c.semanas) + '</td>' +
+            (jefa ? '' : '<td class="small" style="color:var(--bad)">' + esc(c.alergias) + (c.retiraCon ? '<div class="muted">Retira: ' + esc(c.retiraCon) + '</div>' : '') + '</td>' +
+              '<td class="noprint">' + (c.saldo > 0 ? '<span class="pill bad">debe</span>' : '<span class="pill ok">ok</span>') + (c.carnet ? '' : ' <span class="pill warn">sin carnet</span>') + '</td>') +
             '<td class="box"></td><td class="box"></td><td class="box"></td><td class="box"></td><td class="box"></td></tr>';
         }).join('') + '</table></div></div>';
     });
     V(h);
   }).catch(fail);
 };
+function setGrupo(selEl, insId) {
+  selEl.disabled = true;
+  call('setGroup', { insId: insId, grupo: selEl.value }).then(function () { selEl.disabled = false; toast('Grupo guardado ✓'); }).catch(function (e) { selEl.disabled = false; fail(e); });
+}
 
 // ---------------------------------------------------------------- gastos
 var EXP_FILES = [];
@@ -1669,11 +1687,12 @@ function testAccReport(btn, id) { busy(btn, call('sendAccountReport', { id: id }
 function userForm(id) {
   var u = SET.usuarios.filter(function (x) { return x.id === id; })[0] || { nombre: '', email: '', rol: 'jefa', activo: true };
   $('#uform').innerHTML = '<div class="card" style="background:#fbfaf6"><div class="grid2">' + fld('Nombre', 'uN', u.nombre) + fld('Email', 'uE', u.email, 'type="email"') + fld('Celular (sus hijos no pagan)', 'uC', u.celular, 'inputmode="tel"') +
-    sel('Rol', 'uR', [['admin', 'Administrador (ve todo)'], ['directora', 'Directora (ve todo)'], ['secretaria', 'Secretaria'], ['jefa', 'Jefa de madrijot (solo gastos y listas)']], u.rol) + '</div>' +
+    sel('Rol', 'uR', [['admin', 'Administrador (ve todo)'], ['directora', 'Directora (ve todo)'], ['secretaria', 'Secretaria'], ['jefa', 'Jefa de madrijot (listas, grupos, fotos y gastos)']], u.rol, 'onchange="$(\'#uDivW\').style.display=this.value===\'jefa\'?\'\':\'none\'"') +
+    '<div id="uDivW"' + (u.rol === 'jefa' ? '' : ' style="display:none"') + '>' + sel('División (solo ve sus salas)', 'uD', [['', 'Todas las salas'], ['Maternal y Peuton', 'Maternal y Peuton'], ['Gan', 'Gan'], ['Primaria', 'Primaria'], ['VIP', 'VIP']], u.division || '') + '</div></div>' +
     '<label class="chk"><input type="checkbox" id="uA" ' + (u.activo ? 'checked' : '') + '><span>Activo</span></label>' +
     '<div class="actions"><button class="btn sm" onclick="saveUser(this,\'' + (u.id || '') + '\')">Guardar</button></div></div>';
 }
-function saveUser(btn, id) { busy(btn, call('saveUser', { id: id, nombre: v('uN'), email: v('uE'), celular: v('uC'), rol: v('uR'), activo: v('uA') })).then(function (d) { SET = d; renderSettings(d.pinNuevo); window.scrollTo(0, 0); }).catch(fail); }
+function saveUser(btn, id) { busy(btn, call('saveUser', { id: id, nombre: v('uN'), email: v('uE'), celular: v('uC'), rol: v('uR'), division: v('uD'), activo: v('uA') })).then(function (d) { SET = d; renderSettings(d.pinNuevo); window.scrollTo(0, 0); }).catch(fail); }
 function resetPin(id, n) { if (!confirm('¿Generar un PIN nuevo para ' + n + '?')) return; call('resetPin', { id: id }).then(function (r) { renderSettings(r.pin); window.scrollTo(0, 0); }).catch(fail); }
 
 // ---------------------------------------------------------------- archivos y cuenta

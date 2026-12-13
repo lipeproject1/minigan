@@ -91,7 +91,9 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
 .modal>.box{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 14px 30px}
 @media(min-width:800px){.modal{align-items:center}.modal>.box{border-radius:20px}}
 .modal .close{float:right}
-@media print{.noprint{display:none!important}body{background:#fff}.card{border:0;box-shadow:none;padding:0}}
+.onlyprint{display:none}
+select.grp{padding:4px 6px;font-size:.85rem;min-width:92px}
+@media print{.noprint{display:none!important}.onlyprint{display:inline!important}body{background:#fff}.card{border:0;box-shadow:none;padding:0}}
 </style>
 
 </head>
