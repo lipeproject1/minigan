@@ -171,7 +171,7 @@ function render(d) {
   if (d.oficina) c.push('<div class="card"><div class="ic">🏢</div><h3>Oficina</h3><div>' + esc(d.oficina) + '</div></div>');
   if (d.whatsapp) {
     var wa = String(d.whatsapp).replace(/\D/g, '');
-    if (wa.length >= 8) { if (!/^54/.test(wa)) wa = '549' + wa.replace(/^0/, ''); c.push('<div class="card"><div class="ic">💬</div><h3>WhatsApp</h3><a href="https://wa.me/' + wa + '" target="_blank" rel="noopener">Escribinos</a></div>'); }
+    if (wa.length >= 8) { if (!/^54/.test(wa)) wa = '549' + wa.replace(/^0/, ''); c.push('<div class="card"><div class="ic">💬</div><h3>WhatsApp</h3><a href="https://wa.me/' + wa + '" target="_blank" rel="noopener">' + esc(d.whatsapp) + '</a><div class="small">Tocá para escribirnos</div></div>'); }
   }
   if (d.email) c.push('<div class="card"><div class="ic">✉️</div><h3>Email</h3><a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a></div>');
   c.push('<div class="card"><div class="ic">🧑‍🏫</div><h3>¿Querés ser madrija?</h3><a href="madrijot.html">Anotate acá</a></div>');
