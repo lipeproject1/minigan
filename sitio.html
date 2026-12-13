@@ -54,6 +54,7 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .post h3{font-size:1.45rem;color:var(--ink);margin:2px 0 6px}
 .post p{margin:0;white-space:pre-wrap}
 .gal{display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.galfix{border-radius:20px;overflow:hidden}
 .gal.n1{grid-template-columns:1fr}.gal.n2{grid-template-columns:1fr 1fr}
 .gal button{border:0;padding:0;background:#eee;cursor:zoom-in;aspect-ratio:1/1;overflow:hidden}
 .gal.n1 button{aspect-ratio:auto;max-height:560px}
@@ -100,8 +101,15 @@ footer a{color:#fff}
 </div>
 
 <nav class="bar"><div class="wrap">
-  <a href="#novedades">📰 Novedades</a><a href="#contacto">📍 Contacto</a><a class="cta" href="index.html" id="bInsc2">Inscripción</a>
+  <a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="index.html" id="bInsc2">Inscripción</a>
 </div></nav>
+
+<section id="fotos"><div class="wrap">
+  <h2>Así es la colonia</h2>
+  <p class="lead">Juegos, manualidades, cocina y mucha alegría.</p>
+  <div class="gal galfix" id="galFix"></div>
+  <button class="more" id="galMore" style="margin-top:14px" onclick="galAll=true;renderGal()">Ver todas las fotos</button>
+</div></section>
 
 <section id="novedades"><div class="wrap">
   <h2>Novedades</h2>
@@ -129,7 +137,16 @@ footer a{color:#fff}
 </div>
 
 <script>
-var D = null, SHOWN = 6, LB = { fotos: [], i: 0 };
+var D = null, SHOWN = 6, LB = { urls: [], i: 0 }, galAll = false;
+var GAL_N = 20;
+function galUrl(i, small) { return 'fotos/f' + (i < 10 ? '0' : '') + i + (small ? 's' : '') + '.jpg'; }
+function renderGal() {
+  var n = galAll ? GAL_N : Math.min(GAL_N, 8), h = '';
+  for (var i = 1; i <= n; i++) h += '<button onclick="lbStatic(' + i + ')" aria-label="Ver foto"><img src="' + galUrl(i, true) + '" loading="lazy" alt="Mini Gan Isroel"></button>';
+  document.getElementById('galFix').innerHTML = h;
+  document.getElementById('galMore').style.display = galAll || GAL_N <= 8 ? 'none' : '';
+}
+function lbStatic(i) { LB.urls = []; for (var k = 1; k <= GAL_N; k++) LB.urls.push({ src: galUrl(k) }); LB.i = i - 1; lbShow(); document.getElementById('lb').classList.add('on'); }
 var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function fecha(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? (+m[3]) + ' de ' + MESES[+m[2] - 1] + ' ' + m[1] : ''; }
@@ -190,21 +207,22 @@ function renderFeed() {
   }).join('') + (n.length > SHOWN ? '<button class="more" onclick="SHOWN+=6;renderFeed()">Ver más novedades</button>' : '');
 }
 
-function lbOpen(k, i) { LB.fotos = D.novedades[k].fotos; LB.i = i; lbShow(); document.getElementById('lb').classList.add('on'); }
+function lbOpen(k, i) { LB.urls = D.novedades[k].fotos.map(function (id) { return { src: foto(id, 1600), alt: fotoAlt(id, 1600) }; }); LB.i = i; lbShow(); document.getElementById('lb').classList.add('on'); }
 function lbShow() {
-  var im = document.getElementById('lbImg'), id = LB.fotos[LB.i];
-  im.dataset.f = ''; im.onerror = function () { if (!im.dataset.f) { im.dataset.f = 1; im.src = fotoAlt(id, 1600); } };
-  im.src = foto(id, 1600);
-  document.getElementById('lbC').textContent = (LB.i + 1) + ' / ' + LB.fotos.length;
-  var many = LB.fotos.length > 1;
+  var im = document.getElementById('lbImg'), u = LB.urls[LB.i];
+  im.dataset.f = ''; im.onerror = function () { if (!im.dataset.f && u.alt) { im.dataset.f = 1; im.src = u.alt; } };
+  im.src = u.src;
+  document.getElementById('lbC').textContent = (LB.i + 1) + ' / ' + LB.urls.length;
+  var many = LB.urls.length > 1;
   document.querySelector('.lb .p').style.display = many ? '' : 'none'; document.querySelector('.lb .n').style.display = many ? '' : 'none';
 }
-function lbGo(d) { LB.i = (LB.i + d + LB.fotos.length) % LB.fotos.length; lbShow(); }
+function lbGo(d) { LB.i = (LB.i + d + LB.urls.length) % LB.urls.length; lbShow(); }
 function lbClose() { document.getElementById('lb').classList.remove('on'); }
 document.addEventListener('keydown', function (e) { if (!document.getElementById('lb').classList.contains('on')) return; if (e.key === 'Escape') lbClose(); if (e.key === 'ArrowLeft') lbGo(-1); if (e.key === 'ArrowRight') lbGo(1); });
 (function () { var x0 = null; var lb = document.getElementById('lb');
   lb.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
   lb.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) lbGo(dx < 0 ? 1 : -1); x0 = null; }); })();
+renderGal();
 load();
 </script>
 </body>
