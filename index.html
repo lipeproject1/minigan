@@ -87,6 +87,11 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .donabtn{font-size:1.5rem;padding:16px 46px;letter-spacing:.04em}
 .donar .alias{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:2rem;color:var(--teal2);margin:6px 0;word-break:break-all}
 .donar .btn{margin-top:14px}
+.aviso{margin-top:22px;background:#fff4e0;border:2px solid var(--sun);border-radius:16px;padding:16px;text-align:left}
+.wa2{background:#6fcf73!important;box-shadow:0 5px 0 #4fae55!important}
+.aviso b{color:#b65a0b;font-size:1.15rem}
+.aviso p{margin:6px 0 12px}
+.aviso .links .btn{font-size:1rem;padding:11px 18px;max-width:none;text-align:center}
 .qr{display:block;margin:0 auto;border:0;padding:0;background:none;cursor:zoom-in;max-width:300px;width:100%}
 .qr img{width:100%;border-radius:14px;box-shadow:0 8px 22px rgba(0,0,0,.12)}
 .empty{background:#fff;border:2px dashed var(--line);border-radius:20px;padding:30px;text-align:center;color:var(--mut)}
@@ -184,6 +189,11 @@ footer a{color:#fff}
     <button class="btn alt" id="dCopy" onclick="copiarAlias()">📋 Copiar alias</button>
     <div class="small" style="margin:22px 0 10px">o escaneá el QR con Mercado Pago (también con tarjeta o en cuotas):</div>
     <button class="qr" onclick="lbQr()" aria-label="Ver el QR grande"><img src="fotos/qr-donar.png" loading="lazy" alt="QR de Mercado Pago para donar a la colonia"></button>
+    <div class="aviso">
+      <b>⚠️ IMPORTANTE</b>
+      <p>Una vez hecha la transferencia, mandá una foto del comprobante al mail o al WhatsApp de la colonia, ya que esta cuenta de Mercado Pago es compartida.</p>
+      <div class="links" id="dEnviar"></div>
+    </div>
   </div>
 </div></section>
 
@@ -280,6 +290,11 @@ function render(d) {
   if (d.donar && d.donar.alias) {
     document.getElementById('donar').style.display = '';
     document.getElementById('dAlias').textContent = d.donar.alias;
+    var env = [];
+    var waN = String(d.whatsapp || '').replace(/\D/g, '');
+    if (waN.length >= 8) { if (!/^54/.test(waN)) waN = '549' + waN.replace(/^0/, ''); env.push('<a class="btn wa2" href="https://wa.me/' + waN + '?text=' + encodeURIComponent('Hola, hice una donación a la colonia. Te mando el comprobante:') + '" target="_blank" rel="noopener">💬 Mandar por WhatsApp</a>'); }
+    if (d.email) env.push('<a class="btn alt" href="mailto:' + esc(d.email) + '?subject=' + encodeURIComponent('Comprobante de donación') + '">✉️ Mandar por mail</a>');
+    document.getElementById('dEnviar').innerHTML = env.join('') || '';
     document.getElementById('dTit').textContent = [d.donar.titular ? 'Titular: ' + d.donar.titular : '', d.donar.tipo].filter(String).join(' · ');
     var fl = document.getElementById('fDonar'); if (fl) fl.style.display = '';
     document.getElementById('iDonar').style.display = '';
