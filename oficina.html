@@ -631,7 +631,8 @@ function renderFamily() {
     h += '<div class="sect">🎁 Regalo por pagar a tiempo</div><div class="card" style="margin-top:4px">' +
       (rg ? '<p>Regalo actual: <b>' + money(rg.monto) + '</b> <span class="small muted">(' + esc(rg.dadoPor || '') + ')</span></p>' : '<p class="muted small">Escribí el monto redondeado que le regalan (ej: 5% de ' + money(s.subtotal) + ' ≈ ' + money(Math.round(s.subtotal * 0.05 / 1000) * 1000) + '). 0 = sacarlo.</p>') +
       '<div class="grid2">' + fld('Monto del regalo $', 'rgM', rg ? rg.monto : '', 'inputmode="decimal"') + fld('Nota', 'rgN', rg ? rg.motivo : 'Pago a tiempo') + '</div>' +
-      '<div class="actions"><button class="btn sec sm" onclick="saveGift(this)">Guardar regalo</button></div></div>';
+      '<div id="rgCalc" class="small muted"></div>' +
+      '<div class="actions"><button class="btn ghost sm" onclick="calcRegalo(' + (s.subtotal || 0) + ')">🧮 Calcular 5%</button><button class="btn sec sm" onclick="saveGift(this)">Guardar regalo</button></div></div>';
   }
   if (can('directora')) {
     h += '<div class="sect">Beca</div><div class="card" style="margin-top:4px">' + (d.beca ? '<p>Beca actual: <b>' + (d.beca.tipo === 'pct' ? d.beca.valor + '%' : money(d.beca.valor)) + '</b> ' + esc(d.beca.motivo || '') + '</p>' : '<p class="muted small">Sin beca</p>') +
@@ -762,6 +763,11 @@ function sendCarnet() {
 function savePlan(btn) {
   busy(btn, call('savePlan', { familiaId: FAM.familia.id, descripcion: v('plDesc'), cuotas: v('plCuotas'), notas: v('plNotas'), habilitado: v('plHab') }))
     .then(function (d) { famRefresh(d); toast('Plan guardado'); carnetToast(d.carnet); }).catch(fail);
+}
+function calcRegalo(sub) {
+  var exacto = sub * 0.05, red = Math.round(exacto / 1000) * 1000;
+  $('#rgM').value = red;
+  $('#rgCalc').innerHTML = '5% de ' + money(sub) + ' = ' + money(Math.round(exacto)) + ' → redondeado <b>' + money(red) + '</b>. Revisalo y tocá Guardar regalo.';
 }
 function saveGift(btn) {
   busy(btn, call('saveGift', { familiaId: FAM.familia.id, monto: numIn(v('rgM')), motivo: v('rgN') }))
