@@ -525,6 +525,7 @@ function kidCard(k, i) {
     return '<label class="chk' + (on ? ' on' : '') + '"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="toggleWeek(' + i + ',' + w.numero + ',this)"><span><b>' + esc(w.nombre) + '</b><br><span class="tiny muted">' + fdate(w.desde).substring(0, 5) + ' al ' + fdate(w.hasta).substring(0, 5) + '</span></span></label>';
   };
   var visibles = c.semanas.filter(function (w) { return !soloSem || soloSem.indexOf(w.numero) >= 0; });
+  var pm = sk && c.precios[sk.categoria], mesFijo = !!(pm && (pm.soloMensual || !(pm.semanal > 0)));
   var esp = sk && sk.semanaEspecial && sk.precioEspecial > 0 ? sk.semanaEspecial : 0;
   var weeksHtml;
   if (esp) {
@@ -548,7 +549,12 @@ function kidCard(k, i) {
     '<div><label>Alergias u observaciones</label><textarea data-k="' + i + '" data-f="alergias" oninput="kidField(this)">' + esc(k.alergias) + '</textarea></div>' +
     '<label>Semanas * <span class="tiny muted">(marcá las que viene)</span></label>' +
     (soloSem && !esp ? '<div class="tiny" style="color:var(--pri);margin-bottom:4px">' + esc(sk.sala) + ' funciona solo ' + (soloSem.length > 1 ? 'las semanas ' : 'la semana ') + listaY(soloSem) + '.</div>' : '') +
+    (mesFijo ? '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid var(--acc,#e0a526);background:#fff8e6">' +
+      '<b>📌 Importante para ' + esc(sk.categoria) + '</b><div class="small" style="margin-top:4px">Te preguntamos qué semanas viene <b>solo para organizarnos</b>. ' +
+      'El costo es <b>el mismo</b> si viene 1, 2, 3 o 4 semanas: se paga el mes completo.</div></div>' : '') +
     weeksHtml +
+    (mesFijo ? '<label class="chk' + (k.entiendeMes ? ' on' : '') + '" style="margin-top:8px"><input type="checkbox" ' + (k.entiendeMes ? 'checked' : '') + ' onchange="S.kids[' + i + '].entiendeMes=this.checked;this.parentNode.classList.toggle(\'on\',this.checked)">' +
+      '<span>Entiendo que el costo es el mismo aunque venga menos semanas. *</span></label>' : '') +
     '<div class="tot" style="margin-top:10px"><div id="ks' + i + '" class="muted small"></div><div class="price" id="kp' + i + '"></div></div>' +
     (k.nuevo ? '<button class="btn ghost sm" onclick="removeKid(' + i + ')">Quitar</button>' : '') + '</div>';
 }
@@ -600,6 +606,8 @@ function nextKids() {
     if (!String(k.nroSocio || '').trim()) { $('#er').textContent = 'Falta el N° de socio de ' + k.nombre + ' (si no tiene, escribí "-").'; return; }
     if (!String(k.retiraCon || '').trim()) { $('#er').textContent = 'Falta con quién se retira ' + k.nombre + '.'; return; }
     if (!k.semanas.length) { $('#er').textContent = 'Marcá las semanas que viene ' + k.nombre + '.'; return; }
+    var skx = salaFor(S.cfg, k.grado, k.sexo), pmx = skx && S.cfg.precios[skx.categoria];
+    if (pmx && (pmx.soloMensual || !(pmx.semanal > 0)) && !k.entiendeMes) { $('#er').textContent = 'Marcá el cuadradito que confirma que entendés que en ' + skx.categoria + ' el costo es el mismo aunque venga menos semanas (' + k.nombre + ').'; return; }
   }
   // ¿familia del staff? (por email o celular) → el resumen muestra total $0
   var btn = document.querySelector('button[onclick^="nextKids"]');
