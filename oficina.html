@@ -631,8 +631,10 @@ function renderFamily() {
     h += '<div class="sect">🎁 Regalo por pagar a tiempo</div><div class="card" style="margin-top:4px">' +
       (rg ? '<p>Regalo actual: <b>' + money(rg.monto) + '</b> <span class="small muted">(' + esc(rg.dadoPor || '') + ')</span></p>' : '<p class="muted small">Escribí el monto redondeado que le regalan (ej: 5% de ' + money(s.subtotal) + ' ≈ ' + money(Math.round(s.subtotal * 0.05 / 1000) * 1000) + '). 0 = sacarlo.</p>') +
       '<div class="grid2">' + fld('Monto del regalo $', 'rgM', rg ? rg.monto : '', 'inputmode="decimal"') + fld('Nota', 'rgN', rg ? rg.motivo : 'Pago a tiempo') + '</div>' +
-      '<div id="rgCalc" class="small muted"></div>' +
-      '<div class="actions"><button class="btn ghost sm" onclick="calcRegalo(' + (s.subtotal || 0) + ')">🧮 Calcular 5%</button><button class="btn sec sm" onclick="saveGift(this)">Guardar regalo</button></div></div>';
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="small">Calcular</span><input id="rgP" value="5" inputmode="decimal" style="width:70px;text-align:center"><span class="small">%</span>' +
+      '<button class="btn ghost sm" style="margin:0" onclick="calcRegalo(' + (s.subtotal || 0) + ')">🧮 Calcular</button></div>' +
+      '<div id="rgCalc" class="small muted" style="margin-top:6px"></div>' +
+      '<div class="actions"><button class="btn sec sm" onclick="saveGift(this)">Guardar regalo</button></div></div>';
   }
   if (can('directora')) {
     h += '<div class="sect">Beca</div><div class="card" style="margin-top:4px">' + (d.beca ? '<p>Beca actual: <b>' + (d.beca.tipo === 'pct' ? d.beca.valor + '%' : money(d.beca.valor)) + '</b> ' + esc(d.beca.motivo || '') + '</p>' : '<p class="muted small">Sin beca</p>') +
@@ -765,9 +767,11 @@ function savePlan(btn) {
     .then(function (d) { famRefresh(d); toast('Plan guardado'); carnetToast(d.carnet); }).catch(fail);
 }
 function calcRegalo(sub) {
-  var exacto = sub * 0.05, red = Math.round(exacto / 1000) * 1000;
+  var pct = parseFloat(String(v('rgP')).replace(',', '.'));
+  if (!(pct > 0) || pct > 100) { toast('Escribí un porcentaje entre 1 y 100'); return; }
+  var exacto = sub * pct / 100, red = Math.round(exacto / 1000) * 1000;
   $('#rgM').value = red;
-  $('#rgCalc').innerHTML = '5% de ' + money(sub) + ' = ' + money(Math.round(exacto)) + ' → redondeado <b>' + money(red) + '</b>. Revisalo y tocá Guardar regalo.';
+  $('#rgCalc').innerHTML = pct + '% de ' + money(sub) + ' = ' + money(Math.round(exacto)) + ' → redondeado <b>' + money(red) + '</b>. Revisalo y tocá Guardar regalo.';
 }
 function saveGift(btn) {
   busy(btn, call('saveGift', { familiaId: FAM.familia.id, monto: numIn(v('rgM')), motivo: v('rgN') }))
