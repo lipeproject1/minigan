@@ -517,7 +517,7 @@ function famSearch() {
     if (!list.length) { el.innerHTML = '<p class="muted">No hay resultados. <a href="#" onclick="show(\'nueva\');return false">Inscribir familia nueva</a></p>'; return; }
     el.innerHTML = '<div class="small muted">' + list.length + ' familias</div>' + list.map(function (f) {
       return '<div class="li" onclick="openFamily(\'' + f.id + '\')"><div><b>' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama || f.nombrePapa || '') + '</span>' +
-        '<div class="small muted">' + esc(f.chicos || 'sin chicos') + '</div></div><div>' + (f.staff ? '<span class="pill pri">staff</span> ' : '') + (f.inscriptos ? saldoPill(f.saldo) + '<div class="tiny muted" style="text-align:right">' + f.inscriptos + ' inscr.</div>' : '<span class="pill">No inscripta</span>') + '</div></div>';
+        '<div class="small muted">' + esc(f.chicos || 'sin chicos') + '</div></div><div>' + (f.staff ? '<span class="pill pri">staff</span> ' : '') + (f.inscriptos ? saldoPill(f.saldo) + (f.carnet ? '<div style="text-align:right;margin-top:3px"><span class="pill ok">🎟️ Carnet enviado' + (f.carnet === 'algunos' ? ' (algunos)' : '') + '</span></div>' : '') + '<div class="tiny muted" style="text-align:right">' + f.inscriptos + ' inscr.</div>' : '<span class="pill">No inscripta</span>') + '</div></div>';
     }).join('');
   }).catch(fail);
 }
@@ -579,6 +579,7 @@ function renderFamily() {
     (s.staffDesc ? '<div class="tot"><div>Sin cargo (familia del staff)</div><div class="price">−' + money(s.staffDesc) + '</div></div>' : '') +
     (s.beca ? '<div class="tot"><div>' + (d.beca ? 'Beca' : 'Ajuste de dirección') + '</div><div class="price">−' + money(s.beca) + '</div></div>' : '') +
     (s.regalo ? '<div class="tot"><div>🎁 Regalo por pagar a tiempo</div><div class="price">−' + money(s.regalo) + '</div></div>' : '') +
+    (s.efectivo ? '<div class="tot"><div>💵 Descuento por pagar en efectivo</div><div class="price">−' + money(s.efectivo) + '</div></div>' : '') +
     '<div class="tot big"><div>Total</div><div>' + money(s.total) + '</div></div>' +
     '<div class="tot"><div>Pagado</div><div class="price" style="color:var(--ok)">' + money(s.pagado) + '</div></div>' +
     (s.porConfirmar ? '<div class="tot"><div>Comprobantes por confirmar</div><div class="price" style="color:var(--warn)">' + money(s.porConfirmar) + '</div></div>' : '') +
@@ -626,6 +627,12 @@ function renderFamily() {
     '<label class="chk' + (String(pl.habilitado) === 'SI' ? ' on' : '') + '"><input type="checkbox" id="plHab" ' + (String(pl.habilitado) === 'SI' ? 'checked' : '') + '><span>Puede entrar a la colonia aunque no terminó de pagar (se le manda el carnet)</span></label>' +
     '<div class="actions"><button class="btn sec sm" onclick="savePlan(this)">Guardar plan</button></div></div>';
 
+  if (s.chicos && !s.staff && can('directora,secretaria')) {
+    var dOn = !!s.descEfectivo;
+    h += '<div class="sect">💵 Descuento por pagar en efectivo</div><div class="card" style="margin-top:4px">' +
+      '<label class="chk' + (dOn ? ' on' : '') + '"><input type="checkbox" ' + (dOn ? 'checked' : '') + ' onchange="setCashDisc(this)"><span>Extra por pagar en efectivo' + (dOn && s.efectivo ? ': <b>−' + money(s.efectivo) + '</b>' : '') + '</span></label>' +
+      '<div class="tiny muted">Usa el % de cada categoría (Ajustes → Precios) sobre lo que paga cada chico, redondeado a miles.' + (dOn && f.descEfectivoPor ? ' Lo aplicó: ' + esc(f.descEfectivoPor) + '.' : '') + (dOn && !s.efectivo ? ' <b>Ojo: el % de estas categorías está en 0.</b>' : '') + '</div></div>';
+  }
   if (s.chicos && !s.staff && String(f.comunidad) !== 'Otra') {
     var rg = d.regalo;
     h += '<div class="sect">🎁 Regalo por pagar a tiempo</div><div class="card" style="margin-top:4px">' +
@@ -765,6 +772,10 @@ function sendCarnet() {
 function savePlan(btn) {
   busy(btn, call('savePlan', { familiaId: FAM.familia.id, descripcion: v('plDesc'), cuotas: v('plCuotas'), notas: v('plNotas'), habilitado: v('plHab') }))
     .then(function (d) { famRefresh(d); toast('Plan guardado'); carnetToast(d.carnet); }).catch(fail);
+}
+function setCashDisc(el) {
+  el.disabled = true;
+  call('setCashDiscount', { familiaId: FAM.familia.id, on: el.checked }).then(function (d) { famRefresh(d); toast('Guardado ✓'); }).catch(function (e) { el.disabled = false; el.checked = !el.checked; fail(e); });
 }
 function calcRegalo(sub) {
   var pct = parseFloat(String(v('rgP')).replace(',', '.'));
@@ -1563,6 +1574,7 @@ function renderSettings(pin) {
       return '<div class="kid"><b>' + esc(p.categoria) + '</b>' + (p.notas ? '<div class="tiny muted">' + esc(p.notas) + '</div>' : '') + '<div class="grid2">' +
         fld('Mensual', 'prM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'prS' + i, p.precioSemanal, 'inputmode="decimal"') +
         fld('Mensual early bird', 'prME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'prSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
+        fld('Extra % por pagar en efectivo', 'prEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 5"') +
         '<label class="chk"><input type="checkbox" id="prSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ')">Guardar</button></div></div>';
     }).join('') + '</div>';
@@ -1571,6 +1583,7 @@ function renderSettings(pin) {
       return '<div class="kid"><b>' + esc(p.categoria) + '</b>' + (p.notas ? '<div class="tiny muted">' + esc(p.notas) + '</div>' : '') + '<div class="grid2">' +
         fld('Mensual', 'opM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'opS' + i, p.precioSemanal, 'inputmode="decimal"') +
         fld('Mensual early bird', 'opME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'opSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
+        fld('Extra % por pagar en efectivo', 'opEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 5"') +
         '<label class="chk"><input type="checkbox" id="opSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ',\'Otra\')">Guardar</button></div></div>';
     }).join('') + '</div>';
@@ -1677,7 +1690,7 @@ function savePrice(btn, i, lista) {
   var otra = lista === 'Otra', k = otra ? 'op' : 'pr';
   var p = (otra ? SET.preciosOtra : SET.precios)[i];
   var aplicar = confirm('¿Actualizar también las inscripciones de ' + p.categoria + (otra ? ' (otras comunidades)' : '') + ' que ya están hechas con estos precios?\n(Aceptar = sí · Cancelar = solo para las nuevas)');
-  busy(btn, call('savePrice', { lista: otra ? 'Otra' : '', categoria: p.categoria, precioMensual: numIn(v(k + 'M' + i)), precioSemanal: numIn(v(k + 'S' + i)), precioMensualEB: numIn(v(k + 'ME' + i)), precioSemanalEB: numIn(v(k + 'SE' + i)), soloMensual: $('#' + k + 'SM' + i).checked, aplicar: aplicar }))
+  busy(btn, call('savePrice', { lista: otra ? 'Otra' : '', categoria: p.categoria, precioMensual: numIn(v(k + 'M' + i)), precioSemanal: numIn(v(k + 'S' + i)), precioMensualEB: numIn(v(k + 'ME' + i)), precioSemanalEB: numIn(v(k + 'SE' + i)), soloMensual: $('#' + k + 'SM' + i).checked, efectivoPct: numIn(v(k + 'EF' + i)), aplicar: aplicar }))
     .then(function (d) { SET = d; loadMeta(); toast('Precio guardado' + (aplicar ? ' · ' + d.cambiadas + ' inscripciones actualizadas' : '')); }).catch(fail);
 }
 function saveTar(btn, i, original) {
