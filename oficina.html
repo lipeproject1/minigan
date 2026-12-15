@@ -1574,7 +1574,7 @@ function renderSettings(pin) {
       return '<div class="kid"><b>' + esc(p.categoria) + '</b>' + (p.notas ? '<div class="tiny muted">' + esc(p.notas) + '</div>' : '') + '<div class="grid2">' +
         fld('Mensual', 'prM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'prS' + i, p.precioSemanal, 'inputmode="decimal"') +
         fld('Mensual early bird', 'prME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'prSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
-        fld('Early bird efectivo % (sobre el precio original)', 'prEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 20"') +
+        fld('Early bird efectivo — % de descuento (ej: 20, no el precio)', 'prEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 20"') +
         '<label class="chk"><input type="checkbox" id="prSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ')">Guardar</button></div></div>';
     }).join('') + '</div>';
@@ -1583,7 +1583,7 @@ function renderSettings(pin) {
       return '<div class="kid"><b>' + esc(p.categoria) + '</b>' + (p.notas ? '<div class="tiny muted">' + esc(p.notas) + '</div>' : '') + '<div class="grid2">' +
         fld('Mensual', 'opM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'opS' + i, p.precioSemanal, 'inputmode="decimal"') +
         fld('Mensual early bird', 'opME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'opSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
-        fld('Early bird efectivo % (sobre el precio original)', 'opEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 20"') +
+        fld('Early bird efectivo — % de descuento (ej: 20, no el precio)', 'opEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 20"') +
         '<label class="chk"><input type="checkbox" id="opSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ',\'Otra\')">Guardar</button></div></div>';
     }).join('') + '</div>';
