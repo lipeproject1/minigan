@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc|sobre|fechas|donar)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
+<head><script>(function(){var s=location.search,h=location.hash;var m=/[?&]p=([a-z]+)/.exec(s);var t={oficina:'oficina.html',staff:'oficina.html',app:'oficina.html',madrijot:'madrijot.html',privacidad:'privacidad.html'}[m&&m[1]];if(t){location.replace(t+h);return;}if(s||(h&&!/^#(fotos|novedades|contacto|insc|sobre|fechas|donar|staff)?$/.test(h)))location.replace('inscripcion.html'+s+h);})();</script>
 <meta charset="utf-8">
 <title>Mini Gan Isroel — Colonia de verano</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,7 +38,7 @@ a{color:var(--teal)}
 nav.bar{position:sticky;top:0;z-index:5;background:rgba(253,248,239,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav.bar .wrap{display:flex;gap:2px;align-items:center;justify-content:center;padding:8px 6px}
 nav.bar a{text-decoration:none;font-weight:700;color:var(--teal2);padding:6px 9px;border-radius:99px;font-size:.95rem;white-space:nowrap}
-@media (max-width:520px){nav.bar .wrap{justify-content:space-between;padding:8px 4px}nav.bar a{padding:6px 4px;font-size:.86rem}nav.bar a.cta{display:none}}
+@media (max-width:520px){nav.bar .wrap{justify-content:space-between;padding:8px 4px;overflow-x:auto;scrollbar-width:none}nav.bar .wrap::-webkit-scrollbar{display:none}nav.bar a{padding:6px 4px;font-size:.86rem}nav.bar a.cta{display:none}}
 .fab{display:none;position:fixed;right:14px;bottom:16px;z-index:8;background:var(--sun);color:#fff;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:99px;box-shadow:0 8px 22px rgba(0,0,0,.25);transition:opacity .3s}
 .fab.hide{opacity:0;pointer-events:none}
 @media (max-width:520px){.fab{display:block}}
@@ -79,6 +79,10 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 #fechas .card{display:flex;gap:14px;align-items:center;padding:14px 18px}
 #fechas .ic{font-size:2.2rem}
 #fechas h3{margin:0 0 2px}
+.st{display:flex;gap:14px;align-items:center;padding:14px 18px}
+.st .ic{font-size:2rem}
+.st .rol{font-size:.8rem;font-weight:800;color:var(--sun);text-transform:uppercase;letter-spacing:.06em}
+.st .nom{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:1.2rem;color:var(--teal2);line-height:1.2}
 .flyer{display:block;margin:18px auto 0;border:0;padding:0;background:none;cursor:zoom-in;max-width:420px;width:100%}
 .flyer img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:#6fcf73;color:#fff;text-decoration:none;font-weight:800;font-size:1.35rem;padding:16px 20px;border-radius:16px;margin-top:8px;box-shadow:0 4px 0 #4fae55}
@@ -116,7 +120,7 @@ footer a{color:#fff}
 </head>
 <body>
 <nav class="bar"><div class="wrap">
-  <a href="#fechas">Fechas</a><a href="#sobre">Colonia</a><a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="#insc">Inscripción</a>
+  <a href="#fechas">Fechas</a><a href="#sobre">Colonia</a><a href="#staff">Staff</a><a href="#fotos">Fotos</a><a href="#novedades">Novedades</a><a href="#contacto">Contacto</a><a class="cta" href="#insc">Inscripción</a>
 </div></nav>
 
 <header class="top">
@@ -162,6 +166,21 @@ footer a{color:#fff}
     <p>Creemos que la alegría, el Ahavas Isroel, las buenas acciones y el orgullo de ser un Josid son semillas que dejan huellas para toda la vida.</p>
     <p>Desde Peuton hasta Primaria, cada actividad está pensada para que todos encuentren su lugar, se sientan queridos y puedan disfrutar de un verano inolvidable.</p>
     <p class="lema">¡Porque en Mini Gan Isroel, crecer, aprender y disfrutar también es vivir como un Josid!</p>
+  </div>
+</div></section>
+
+<section id="staff"><div class="wrap">
+  <h2>Conocé nuestro staff</h2>
+  <p class="lead">Las personas que hacen posible cada día de colonia.</p>
+  <div class="cards">
+    <div class="card st"><div class="ic">⭐</div><div><div class="rol">Directoras</div><div class="nom">Baila Baumgarten y Elka Beuthner</div></div></div>
+    <div class="card st"><div class="ic">📋</div><div><div class="rol">Secretaria</div><div class="nom">Mushky Klein</div></div></div>
+    <div class="card st"><div class="ic">🧭</div><div><div class="rol">Coordinadora</div><div class="nom">Adina Faur</div></div></div>
+    <div class="card st"><div class="ic">🍼</div><div><div class="rol">Morot de Maternal</div><div class="nom">Sheyla y Iojebed Soirejman</div></div></div>
+    <div class="card st"><div class="ic">🧸</div><div><div class="rol">Morot de Peuton</div><div class="nom">Ronit y Eliana</div></div></div>
+    <div class="card st"><div class="ic">🌼</div><div><div class="rol">Rosh madrija de Gan</div><div class="nom">Mica Chayo</div></div></div>
+    <div class="card st"><div class="ic">🎒</div><div><div class="rol">Rosh madrijot de Primaria</div><div class="nom">Mushky Ezagui y Jana Chama</div></div></div>
+    <div class="card st"><div class="ic">🌟</div><div><div class="rol">VIP</div><div class="nom">Menu Kwin</div></div></div>
   </div>
 </div></section>
 
