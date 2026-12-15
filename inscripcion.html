@@ -640,7 +640,7 @@ function estadoHtml() {
   if (s.staffDesc) h += '<div class="tot"><div>Sin cargo (familia del staff)</div><div class="price">−' + money(s.staffDesc) + '</div></div>';
   if (s.beca) h += '<div class="tot"><div>Ajuste especial</div><div class="price">−' + money(s.beca) + '</div></div>';
   if (s.regalo) h += '<div class="tot"><div>🎁 Regalo por pagar a tiempo</div><div class="price">−' + money(s.regalo) + '</div></div>';
-  if (s.efectivo) h += '<div class="tot"><div>💵 Descuento por pagar en efectivo</div><div class="price">−' + money(s.efectivo) + '</div></div>';
+  if (s.efectivo) h += '<div class="tot"><div>💵 Early bird efectivo (extra)</div><div class="price">−' + money(s.efectivo) + '</div></div>';
   h += '<div class="tot big"><div>Total</div><div>' + money(s.total) + '</div></div>';
   if (s.pagado) h += '<div class="tot"><div>Pagado</div><div class="price" style="color:var(--ok)">' + money(s.pagado) + '</div></div>';
   if (s.porConfirmar) h += '<div class="tot"><div>Comprobantes en revisión</div><div class="price" style="color:var(--warn)">' + money(s.porConfirmar) + '</div></div>';
