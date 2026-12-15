@@ -169,9 +169,9 @@ footer a{color:#fff}
   </div>
 </div></section>
 
-<section id="staff"><div class="wrap">
+<section id="staff" style="display:none"><div class="wrap">
   <h2>Conocé nuestro staff</h2>
-  <p class="lead">Las personas que hacen posible cada día de colonia.</p>
+  <p class="lead">Las personas que hacen posible cada día de colonia. <a href="#" onclick="document.getElementById('staff').style.display='none';return false" class="small">Cerrar ✕</a></p>
   <div class="cards">
     <div class="card st"><div class="ic">⭐</div><div><div class="rol">Directoras</div><div class="nom">Baila Baumgarten y Elka Beuthner</div></div></div>
     <div class="card st"><div class="ic">📋</div><div><div class="rol">Secretaria</div><div class="nom">Mushky Klein</div></div></div>
@@ -254,6 +254,15 @@ function abrirDonar(soloAbrir) {
   btn.textContent = abrir ? '✕ Cerrar' : '💛 DONÁ';
 }
 document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#donar"]'); if (a) abrirDonar(true); });
+// el staff se ve solo si tocan "Staff" en el menú
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a[href="#staff"]');
+  if (!a) return;
+  e.preventDefault();
+  var st = document.getElementById('staff'); st.style.display = '';
+  st.scrollIntoView({ behavior: 'smooth' });
+});
+if (location.hash === '#staff') document.getElementById('staff').style.display = '';
 if (location.hash === '#donar') setTimeout(function () { abrirDonar(true); }, 300);
 function copiarAlias() {
   var a = (D && D.donar && D.donar.alias) || '', b = document.getElementById('dCopy');
