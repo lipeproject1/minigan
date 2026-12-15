@@ -40,6 +40,8 @@ nav.bar .wrap{display:flex;gap:2px;align-items:center;justify-content:center;pad
 nav.bar a{text-decoration:none;font-weight:700;color:var(--teal2);padding:6px 9px;border-radius:99px;font-size:.95rem;white-space:nowrap}
 @media (max-width:520px){nav.bar .wrap{justify-content:space-between;padding:8px 4px;overflow-x:auto;scrollbar-width:none}nav.bar .wrap::-webkit-scrollbar{display:none}nav.bar a{padding:6px 4px;font-size:.86rem}nav.bar a.cta{display:none}}
 .fab{display:none;position:fixed;right:14px;bottom:16px;z-index:8;background:var(--sun);color:#fff;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:99px;box-shadow:0 8px 22px rgba(0,0,0,.25);transition:opacity .3s}
+.fabd{position:fixed;left:14px;bottom:16px;z-index:8;background:var(--teal);color:#fff;font-weight:800;text-decoration:none;padding:12px 18px;border-radius:99px;box-shadow:0 8px 22px rgba(0,0,0,.25);transition:opacity .3s}
+.fabd.hide{opacity:0;pointer-events:none}
 .fab.hide{opacity:0;pointer-events:none}
 @media (max-width:520px){.fab{display:block}}
 nav.bar a:hover{background:var(--sky)}
@@ -228,6 +230,7 @@ footer a{color:#fff}
 </footer>
 
 <a class="fab hide" id="fab" href="#insc">✏️ Inscribirme</a>
+<a class="fabd hide" id="fabd" href="#donar">💛 Doná</a>
 
 <div class="lb" id="lb" onclick="if(event.target===this)lbClose()">
   <img id="lbImg" alt="">
@@ -378,7 +381,13 @@ document.addEventListener('keydown', function (e) { if (!document.getElementById
 // botón flotante de inscripción (en el celu), oculto mientras se ve el cuadro de inscripción
 (function () {
   var fab = document.getElementById('fab'), box = document.getElementById('insc');
-  var upd = function () { var r = box.getBoundingClientRect(); fab.classList.toggle('hide', r.bottom > 0 && r.top < innerHeight); };
+  var fabd = document.getElementById('fabd'), don = document.getElementById('donar');
+  var upd = function () {
+    var r = box.getBoundingClientRect(); fab.classList.toggle('hide', r.bottom > 0 && r.top < innerHeight);
+    // "Doná": solo si hay cuenta para donar, y se esconde arriba de todo y cuando ya se ve la sección de donaciones
+    var rd = don.getBoundingClientRect();
+    fabd.classList.toggle('hide', don.style.display === 'none' || scrollY < 200 || (rd.bottom > 0 && rd.top < innerHeight));
+  };
   addEventListener('scroll', upd, { passive: true }); upd();
 })();
 renderGal();
