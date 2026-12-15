@@ -629,7 +629,7 @@ function renderFamily() {
 
   if (s.chicos && !s.staff && can('directora,secretaria')) {
     var dOn = !!s.descEfectivo;
-    h += '<div class="sect">🐦 Early bird</div><div class="card" style="margin-top:4px">' +
+    h += '<div class="sect">⏰ Early bird</div><div class="card" style="margin-top:4px">' +
       '<label class="chk' + (!dOn ? ' on' : '') + '"><input type="radio" name="ebT" ' + (!dOn ? 'checked' : '') + ' onchange="setCashDisc(false)"><span>Early bird común <span class="muted">(precio early bird de Ajustes, ~15%)</span></span></label>' +
       '<label class="chk' + (dOn ? ' on' : '') + '" style="margin-top:6px"><input type="radio" name="ebT" ' + (dOn ? 'checked' : '') + ' onchange="setCashDisc(true)"><span>Early bird efectivo <span class="muted">(% sobre el precio original, ej. 20%)</span>' + (dOn && s.efectivo ? ': <b>−' + money(s.efectivo) + '</b> extra' : '') + '</span></label>' +
       '<div class="tiny muted">El efectivo se calcula sobre el precio original de cada chico (no sobre el early bird), redondeado a miles. El % está en Ajustes → Precios.' + (dOn && f.descEfectivoPor ? ' Lo eligió: ' + esc(f.descEfectivoPor) + '.' : '') + (dOn && !s.efectivo ? ' <b>Ojo: no da descuento extra (revisá el % en Ajustes).</b>' : '') + '</div></div>';
