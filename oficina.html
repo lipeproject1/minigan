@@ -373,7 +373,7 @@ function start(user, me, meta) {
   (meta ? Promise.resolve(META = meta) : loadMeta()).then(function () { show(location.hash ? location.hash.substring(1) : 'inicio'); if (user.rol === 'secretaria') checkQuestions(); });
 }
 function loadMeta() { return call('meta').then(function (m) { META = m; }).catch(fail); }
-function can(roles) { return USER && roles.split(',').indexOf(USER.rol) !== -1; }
+function can(roles) { var r = roles.split(','); return !!USER && (r.indexOf(USER.rol) !== -1 || (USER.rol === 'admin' && r.indexOf('directora') !== -1)); }
 
 function show(view) {
   var t = TABS.filter(function (x) { return x[0] === view; })[0];
@@ -617,8 +617,19 @@ function renderFamily() {
       (p.titular ? '<div class="tiny muted">' + esc(p.titular) + '</div>' : '') + (p.nota ? '<div class="tiny muted">' + esc(p.nota) + '</div>' : '') + ' ' + st + '</td>' +
       '<td class="n">' + money(p.montoARS) + (p.moneda === 'USD' ? '<div class="tiny muted">USD ' + p.montoOriginal + ' × ' + p.tipoCambio + '</div>' : '') + '</td><td>' +
       (p.comprobante ? '<button class="btn ghost sm" onclick="viewFile(\'' + p.comprobante + '\')">📎</button>' : '') +
-      (p.estado === 'Confirmado' ? '<button class="btn ghost sm" onclick="voidPay(\'' + p.id + '\')">Anular</button>' : '') + '</td></tr>';
+      (p.estado === 'Confirmado' ? '<button class="btn ghost sm" onclick="voidPay(\'' + p.id + '\')">Anular</button>' : '') +
+      (p.estado === 'Confirmado' && p.revision === 'OK' ? '<div class="tiny" style="color:var(--ok)">✓ revisado</div>' : '') + '</td></tr>';
   }).join('') + '</table></div>';
+  var conf = d.pagos.filter(function (p) { return p.estado === 'Confirmado' && p.concepto !== 'Donación'; });
+  if (conf.length && can('directora')) {
+    var sinRev = conf.filter(function (p) { return p.revision !== 'OK'; }), mOk = !sinRev.length;
+    var ult = conf.filter(function (p) { return p.revision === 'OK'; }).sort(function (a, b) { return String(b.revisadoEl).localeCompare(String(a.revisadoEl)); })[0];
+    h += '<div class="card" style="margin-top:8px;border-color:' + (mOk ? 'var(--ok)' : 'var(--acc)') + '">' +
+      '<label class="chk' + (mOk ? ' on' : '') + '"><input type="checkbox" id="mOk" ' + (mOk ? 'checked' : '') + ' onchange="famMoneyOk(this)"><span><b>💰 Plata recibida y revisada</b><br><span class="small muted">Conté la plata / vi que llegó y el monto está bien para estos chicos.</span></span></label>' +
+      (mOk && ult ? '<div class="tiny muted" style="margin-top:4px">✓ Marcado por ' + esc(ult.revisadoPor || '') + (ult.revisadoEl ? ' el ' + fdate(ult.revisadoEl) : '') + '</div>' : '') +
+      (!mOk && conf.length > sinRev.length ? '<div class="small" style="color:var(--warn);margin-top:4px">Hay ' + sinRev.length + (sinRev.length === 1 ? ' pago nuevo' : ' pagos nuevos') + ' sin revisar (' + money(sinRev.reduce(function (a, p) { return a + Number(p.montoARS || 0); }, 0)) + ').</div>' : '') +
+      '</div>';
+  }
 
   // Plan de pago
   var pl = d.plan || {};
@@ -756,6 +767,15 @@ function savePay(btn, confirmar) {
     if (d.warning && d.warning.nivel !== 'ok') setTimeout(function () { toast(d.warning.texto, d.warning.nivel === 'lleno'); }, 900);
     carnetToast(d.carnet);
   }).catch(fail);
+}
+function famMoneyOk(el) {
+  var on = el.checked;
+  if (!on && !confirm('¿Sacar la marca de "plata recibida y revisada"?')) { el.checked = true; return; }
+  el.disabled = true;
+  call('familyMoneyOk', { id: FAM.familia.id, ok: on }).then(function (d) {
+    famRefresh(d);
+    toast(on ? '💰 Plata revisada ✓' + (d.carnetListo ? ' · 🎟️ el carnet ya se puede mandar' : '') : 'Marca sacada');
+  }).catch(function (e) { el.disabled = false; el.checked = !on; fail(e); });
 }
 function voidPay(id) {
   var m = prompt('¿Por qué se anula este pago?'); if (!m) return;
@@ -895,11 +915,84 @@ VIEWS.pagos = function () {
         return '<div class="li" onclick="openFamily(\'' + x.familiaId + '\')"><div><b>' + esc(x.familia) + '</b><div class="small muted">' + fdate(x.fecha) + ' · cambio ' + money(x.tc) + (x.por ? ' · ' + esc(x.por) : '') + '</div></div><div style="text-align:right"><b>USD ' + x.usd.toLocaleString('es-AR') + '</b><div class="tiny muted">' + money(x.ars) + '</div></div></div>';
       }).join('') : '<p class="muted small">Todavía no entraron pagos en dólares.</p>') +
       '<p class="small muted">Para cargar un pago en dólares: en la familia, "💵 Cargar pago" → Cómo pagó: <b>💵 Dólares (efectivo)</b>.</p>';
-    h += '</div><div class="card"><h2>Cuentas y límites</h2>' + acc.filter(function (a) { return a.activa; }).map(accBar).join('') +
+    h += '</div>' + (can('directora') ? '<div id="mbaBox"><div class="card"><h2>🏦 Plata por cuenta</h2><p class="muted small">Cargando…</p></div></div>' : '') + '<div class="card"><h2>Cuentas y límites</h2>' + acc.filter(function (a) { return a.activa; }).map(accBar).join('') +
       '<p class="small muted">Cuando una cuenta se acerca al límite, a los padres se les muestra otra cuenta automáticamente.' + (can('directora') ? ' Límites y cuentas se cambian en <a href="#" onclick="show(\'ajustes\');return false">Ajustes</a>.' : '') + '</p></div>';
     V(h);
+    loadMBA();
   }).catch(fail);
 };
+var MBA = null;
+function loadMBA() {
+  if (!$('#mbaBox')) return;
+  call('moneyByAccount').then(function (d) { MBA = d; renderMBA(); })
+    .catch(function (e) { $('#mbaBox').innerHTML = '<div class="card"><div class="err">' + esc(e.message) + '</div></div>'; });
+}
+function renderMBA() {
+  var d = MBA; if (!$('#mbaBox')) return;
+  var row = function (l, v, st) { return v ? '<div class="tot small"' + (st ? ' style="' + st + '"' : '') + '><div>' + l + '</div><div>' + v + '</div></div>' : ''; };
+  var h = '<div class="card"><h2>🏦 Plata por cuenta</h2><p class="small muted">Lo que entró y salió de cada cuenta esta temporada según la app. <b>"Debería quedar"</b> tiene que coincidir con lo que ves en Mercado Pago o el banco: si no coincide, falta cargar algo.</p>' +
+    d.cuentas.map(function (b) {
+      var mov = b.gastos || b.salidas || b.entradas;
+      return '<div class="kid" style="margin-top:8px"><div class="kid-h"><div><b>' + esc(b.alias) + '</b>' + (b.titular ? ' <span class="tiny muted">' + esc(b.titular) + '</span>' : '') + '</div><div class="price">' + money(mov ? b.queda : b.entro) + '</div></div>' +
+        row('Pagos de familias (' + b.nPagos + ')', b.familias ? money(b.familias) : '') +
+        row('Donaciones', b.donaciones ? money(b.donaciones) : '') +
+        (b.usd ? row('En dólares', 'USD ' + b.usd.toLocaleString('es-AR')) : '') +
+        row(b.tipo === 'efectivo' ? 'Sacado de cuentas / entró (' + b.nEntradas + ')' : 'Entró de otra cuenta / depósitos (' + b.nEntradas + ')', b.entradas ? '+' + money(b.entradas) : '', 'color:var(--ok)') +
+        row('Gastos pagados desde esta cuenta (' + b.nGastos + ')', b.gastos ? '−' + money(b.gastos) : '', 'color:var(--bad)') +
+        row('Retiros y salidas (' + b.nSalidas + ')', b.salidas ? '−' + money(b.salidas) : '', 'color:var(--bad)') +
+        (mov ? row('<b>Debería quedar</b>', '<b>' + money(b.queda) + '</b>') : '') +
+        row('⏳ Comprobantes sin confirmar (' + b.nPorConfirmar + ')', b.porConfirmar ? money(b.porConfirmar) : '', 'color:var(--warn)') +
+        (!b.entro && !b.porConfirmar && !mov ? '<div class="tiny muted">Todavía no entró nada.</div>' : '') + '</div>';
+    }).join('') +
+    '<div class="tot big" style="margin-top:10px"><div>Total que entró</div><div>' + money(d.total.entro) + '</div></div>' +
+    (d.total.gastos ? '<div class="tot small"><div>Gastos pagados por transferencia</div><div>−' + money(d.total.gastos) + '</div></div>' : '') +
+    (d.total.salidas ? '<div class="tot small"><div>Sueldos y otras salidas</div><div>−' + money(d.total.salidas) + '</div></div>' : '') +
+    '<div class="tot"><div><b>Debería quedar en total</b> <span class="tiny muted">(cuentas + efectivo)</span></div><div><b>' + money(d.total.queda) + '</b></div></div>' +
+    '<p class="tiny muted">Los gastos se restan solo si al cargarlos se eligió "Transferencia" y la cuenta. Los gastos pagados en efectivo no se restan del efectivo.</p></div>';
+  // retiros y movimientos
+  h += '<div class="card"><div class="kid-h"><h2 style="margin:0">↔️ Retiros y movimientos</h2><button class="btn sm" onclick="movForm()">+ Registrar</button></div>' +
+    '<p class="small muted">Anotá acá cada vez que sale plata de una cuenta o se mueve: retiros en efectivo, pases entre cuentas, sueldos pagados por transferencia, depósitos de efectivo.</p>' +
+    (d.movimientos.length ? d.movimientos.map(function (m) {
+      var neg = m.tipo === 'Pago de sueldos' || m.tipo === 'Otra salida';
+      return '<div class="li" style="cursor:default"><div><b>' + esc(m.tipo) + '</b> <span class="price"' + (neg ? ' style="color:var(--bad)"' : '') + '>' + money(m.monto) + '</span>' +
+        '<div class="small">' + esc(m.de) + (m.a ? ' → ' + esc(m.a) : '') + '</div>' +
+        '<div class="tiny muted">' + fdate(m.fecha) + (m.nota ? ' · ' + esc(m.nota) : '') + (m.por ? ' · cargó ' + esc(m.por) : '') + '</div></div>' +
+        '<div style="display:flex;gap:4px;flex:none"><button class="btn ghost sm" onclick="movForm(\'' + m.id + '\')">✏️</button><button class="btn ghost sm" onclick="movDel(\'' + m.id + '\')">🗑</button></div></div>';
+    }).join('') : '<p class="muted small">Todavía no hay movimientos.</p>') + '</div>';
+  $('#mbaBox').innerHTML = h;
+}
+function movForm(id) {
+  var m = id ? MBA.movimientos.filter(function (x) { return x.id === id; })[0] : { fecha: new Date().toISOString().slice(0, 10), tipo: '', cuentaId: '', destinoId: '', monto: '', nota: '' };
+  var ctas = MBA.opciones.map(function (c) { return [c.id, c.alias]; });
+  openModal('<h2>' + (id ? 'Corregir movimiento' : '↔️ Registrar retiro o movimiento') + '</h2>' +
+    sel('¿Qué fue?', 'mvT', [['', 'Elegí…']].concat(MBA.tipos.map(function (t) { return [t, t]; })), m.tipo, 'onchange="movToggle()"') +
+    '<div id="mvTip" class="small muted" style="margin:-4px 0 8px"></div>' +
+    '<div id="mvCW">' + sel('Cuenta', 'mvC', [['', 'Elegí la cuenta…']].concat(ctas).concat([['_efe', 'Efectivo (caja)']]), m.cuentaId) + '</div>' +
+    '<div id="mvDW" class="hide">' + sel('¿A qué cuenta pasó?', 'mvD', [['', 'Elegí…']].concat(ctas), m.destinoId) + '</div>' +
+    '<div class="grid2">' + fld('Monto $', 'mvM', m.monto, 'inputmode="decimal"') + fld('Fecha', 'mvF', m.fecha, 'type="date"') + '</div>' +
+    fld('Nota (opcional)', 'mvN', m.nota, 'placeholder="Ej: sueldos 1ª semana, efectivo para el super…"') +
+    '<div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="movSave(this,\'' + (id || '') + '\')">Guardar</button></div>');
+  movToggle();
+}
+function movToggle() {
+  var t = v('mvT'), tips = {
+    'Retiro en efectivo': 'Sacaste plata de la cuenta en efectivo. Se resta de la cuenta y se suma al efectivo.',
+    'Pasé a otra cuenta': 'Transferiste de una cuenta a otra. Se resta de una y se suma a la otra.',
+    'Deposité efectivo en la cuenta': 'Pusiste efectivo en la cuenta. Se suma a la cuenta y se resta del efectivo.',
+    'Pago de sueldos': 'Sueldos pagados desde esta cuenta (o en efectivo). Se resta.',
+    'Otra salida': 'Cualquier otra plata que salió y no es un gasto cargado. Se resta.' };
+  $('#mvTip').textContent = tips[t] || '';
+  $('#mvDW').classList.toggle('hide', t !== 'Pasé a otra cuenta');
+  var lab = $('#mvCW label'); if (lab) lab.textContent = t === 'Pasé a otra cuenta' ? '¿De qué cuenta salió?' : t === 'Deposité efectivo en la cuenta' ? '¿En qué cuenta lo depositaste?' : t === 'Retiro en efectivo' ? '¿De qué cuenta sacaste?' : 'Cuenta';
+}
+function movSave(btn, id) {
+  busy(btn, call('saveMovement', { id: id, tipo: v('mvT'), cuentaId: v('mvC'), destinoId: v('mvD'), monto: numIn(v('mvM')), fecha: v('mvF'), nota: v('mvN') }))
+    .then(function (d) { closeModal(); MBA = d; renderMBA(); toast('Guardado ✓'); }).catch(fail);
+}
+function movDel(id) {
+  if (!confirm('¿Borrar este movimiento?')) return;
+  call('deleteMovement', { id: id }).then(function (d) { MBA = d; renderMBA(); toast('Borrado'); }).catch(fail);
+}
 function confirmPay(btn, id) {
   busy(btn, call('confirmPayment', { id: id, cuentaId: v('pc' + id), monto: numIn(v('pm' + id)) })).then(function (r) {
     toast('Confirmado' + (r.saldo > 0 ? ' · falta ' + money(r.saldo) : ' · ¡pago completo!')); carnetToast(r.carnet); loadMeta(); VIEWS.pagos();
@@ -1229,6 +1322,14 @@ function becaSearchSoon() { clearTimeout(bT); bT = setTimeout(function () { var 
 
 // ---------------------------------------------------------------- revisar pagos (directora)
 var REV = null;
+function payInfo(i) {
+  if (!i) return '';
+  return '<div class="small" style="margin-top:3px">' + (i.chicos.length ? i.chicos.map(function (k) {
+      return '👧 <b>' + esc(k.nombre) + '</b> ' + esc(k.sala) + ' · sem ' + k.semanas.join(', ') + ' · ' + money(k.precio);
+    }).join('<br>') : '<span class="muted">Sin chicos inscriptos</span>') +
+    '<div class="tiny" style="margin-top:2px">' + (i.staff ? '<span class="pill pri">Staff</span> ' : '') + 'Total ' + money(i.total) + ' · pagado ' + money(i.pagado) + ' · ' +
+    (i.saldo <= 0 ? '<b style="color:var(--ok)">✅ completo</b>' : '<b style="color:var(--bad)">falta ' + money(i.saldo) + '</b>') + '</div></div>';
+}
 function payLine(p) {
   return '<div><b>' + esc(p.familia) + '</b> <span class="price">' + money(p.montoARS) + '</span>' + (p.moneda === 'USD' ? ' <span class="tiny muted">(USD ' + p.montoOriginal + ' × ' + p.tipoCambio + ')</span>' : '') +
     '<div class="small muted">' + fdate(p.fecha) + ' · ' + esc(p.concepto === 'Donación' ? 'Donación · ' : '') + esc(p.metodo) + (p.cuenta ? ' → ' + esc(p.cuenta) : '') +
@@ -1258,8 +1359,9 @@ function renderReview() {
     h += '<div class="card"><div class="kid-h"><h2 style="margin:0">' + fdate(dia.fecha) + '</h2><button class="btn sm" onclick="revOk(' + esc(JSON.stringify(dia.pagos.map(function (p) { return p.id; }))) + ')">✓ Todo el día OK</button></div>' +
       '<div class="small" style="margin:8px 0">' + dia.metodos.map(function (m) { return esc(m.metodo) + ': <b>' + money(m.monto) + '</b>'; }).join(' · ') + (dia.usd ? ' · USD ' + dia.usd : '') + ' · <b>Total ' + money(dia.total) + '</b></div>' +
       dia.pagos.map(function (p) {
-        return '<div class="li" style="cursor:default">' + payLine(p) + '<div style="display:flex;gap:4px;flex:none">' +
+        return '<div class="li" style="cursor:default;flex-wrap:wrap"><div style="flex:1 1 220px">' + payLine(p) + payInfo(p.info) + '</div><div style="display:flex;gap:4px;flex:none;margin-left:auto">' +
           (p.comprobante ? '<button class="btn ghost sm" onclick="viewFile(\'' + p.comprobante + '\')">📎</button>' : '') +
+          '<button class="btn ghost sm" title="Abrir familia" onclick="openFamily(\'' + p.familiaId + '\')">👪</button>' +
           '<button class="btn sm" title="Está bien" onclick="revOk([\'' + p.id + '\'])">✓</button><button class="btn sec sm" title="Consultar" onclick="askQ(\'' + p.id + '\')">❓</button></div></div>';
       }).join('') + '</div>';
   });
@@ -1308,32 +1410,95 @@ function viewFileInline(id) { call('getFile', { id: id }).then(function (f) { va
 
 // ---------------------------------------------------------------- donaciones
 /* ---------- Inscripciones a revisar (lo que entró por la web) ---------- */
-var RINS = [];
+var RINS = [], RINS_F = '';
 VIEWS.revisarInsc = function () { call('inscripcionesARevisar').then(function (l) { RINS = l; renderRins(); }).catch(fail); };
+function rinsCat(f) {
+  if (f.pagos && f.pagos.length) return 'pago';
+  if (f.staff || f.saldo <= 0) return 'pagado';
+  return 'debe';
+}
 function renderRins() {
+  var cnt = { '': RINS.length, pago: 0, debe: 0, pagado: 0 };
+  RINS.forEach(function (f) { cnt[rinsCat(f)]++; });
+  var list = RINS.filter(function (f) { return !RINS_F || rinsCat(f) === RINS_F; });
+  // primero las que tienen pago para revisar
+  list.sort(function (a, b) { return (rinsCat(a) === 'pago' ? 0 : 1) - (rinsCat(b) === 'pago' ? 0 : 1); });
   var h = '<div class="card"><h2>📝 Inscripciones a revisar (' + RINS.length + ' familia' + (RINS.length === 1 ? '' : 's') + ')</h2>' +
-    '<p class="small muted">Lo que los padres inscribieron o cambiaron desde la página y todavía nadie de la oficina miró. Revisá sala, semanas y precio, y tocá "Revisada".</p>' +
-    (RINS.length > 1 ? '<div class="actions"><button class="btn ghost sm" onclick="rinsAll(this)">Marcar todas como revisadas</button></div>' : '') + '</div>';
-  if (!RINS.length) h += '<div class="card"><p class="muted">✅ No hay nada para revisar.</p></div>';
-  h += RINS.map(function (f) {
-    var est = f.staff ? '<span class="pill pri">Staff · no paga</span>' : f.saldo <= 0 ? '<span class="pill ok">Pagado</span>' : f.porConfirmar ? '<span class="pill warn">Comprobante a revisar</span>' : f.pagaEfectivo ? '<span class="pill">Paga en efectivo</span>' : '<span class="pill">Debe ' + money(f.saldo) + '</span>';
+    '<p class="small muted">Lo que los padres inscribieron o cambiaron desde la página y todavía nadie de la oficina miró. Revisá sala, semanas y precio' + (can('directora') ? ', y el pago en la misma tarjeta' : '') + '.</p>' +
+    '<div class="chips">' + [['', 'Todas'], ['pago', '📎 Pagaron · revisar pago'], ['debe', 'Todavía no pagaron'], ['pagado', '✅ Pago ya revisado']].map(function (c) {
+      return '<button class="' + (RINS_F === c[0] ? 'on' : '') + '" onclick="RINS_F=\'' + c[0] + '\';renderRins()">' + c[1] + ' (' + cnt[c[0]] + ')</button>';
+    }).join('') + '</div>' +
+    (list.length > 1 ? '<div class="actions"><button class="btn ghost sm" onclick="rinsAll(this)">Marcar ' + (RINS_F ? 'estas ' : 'todas ') + 'como revisadas</button></div>' : '') + '</div>';
+  if (!list.length) h += '<div class="card"><p class="muted">✅ No hay nada ' + (RINS_F ? 'en este filtro' : 'para revisar') + '.</p></div>';
+  var acc = (META.cuentas || []).filter(function (a) { return a.activa; });
+  h += list.map(function (f) {
+    var est = f.staff ? '<span class="pill pri">Staff · no paga</span>' : f.saldo <= 0 ? '<span class="pill ok">Pagado</span>' : f.porConfirmar ? '<span class="pill warn">Comprobante a confirmar</span>' : f.pagaEfectivo ? '<span class="pill">Paga en efectivo</span>' : '<span class="pill">Debe ' + money(f.saldo) + '</span>';
+    var pagos = f.pagos || [], okIds = pagos.filter(function (p) { return !p.porConfirmar; }).map(function (p) { return p.id; });
+    var ph = pagos.length ? '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"><b class="small">💰 Pagos para revisar</b>' + pagos.map(function (p) {
+      var btns = (p.comprobante ? '<button class="btn ghost sm" onclick="viewFile(\'' + p.comprobante + '\')">📎 Comprobante</button>' : '');
+      if (p.porConfirmar) {
+        btns += '<button class="btn sm" onclick="rinsConfirm(this,\'' + p.id + '\')">✓ Confirmar que llegó</button><button class="btn ghost sm" onclick="rinsReject(\'' + p.id + '\')">Rechazar</button>';
+      } else if (can('directora')) {
+        btns += '<button class="btn sm" onclick="rinsPayOk(this,[\'' + p.id + '\'])">✓ Pago OK</button><button class="btn sec sm" onclick="askQ2(\'' + p.id + '\')">❓ Consultar</button>';
+      }
+      return '<div class="kid" style="margin-top:6px">' + payLine(p) +
+        (p.porConfirmar ? '<div class="small" style="color:var(--warn);margin-top:4px">⏳ El padre subió el comprobante: confirmá que la plata llegó' + (p.cuentaId ? '' : ' y elegí la cuenta') + '.</div>' +
+          (p.cuentaId ? '' : '<div class="grid2">' + sel('Cuenta', 'rc' + p.id, [['', '¿A qué cuenta?']].concat(acc.map(function (a) { return [a.id, a.alias]; })), '') + '</div>') : '') +
+        '<div class="actions">' + btns + '</div></div>';
+    }).join('') + '</div>' : '';
+    var allOk = can('directora') && okIds.length && okIds.length === pagos.length;
     return '<div class="card"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> ' + (f.comunidad === 'Otra' ? '<span class="pill">Otra comunidad</span> ' : '') + est +
       '<div class="tiny muted">' + esc(f.email) + ' · ' + fdate(f.creado) + '</div></div></div>' +
       f.inscripciones.map(function (k) {
         return '<div class="tot"><div><b>' + esc(k.nombre) + '</b> <span class="small">' + esc(k.sala) + '</span><div class="small muted">Sem ' + k.semanas.join(', ') + ' · ' + esc(k.modalidad) + (k.earlyBird ? ' · early bird' : '') + '</div>' +
           (k.alergias ? '<div class="small" style="color:var(--bad)">⚠️ ' + esc(k.alergias) + '</div>' : '') + '</div><div class="price">' + money(k.precioFinal) + '</div></div>';
       }).join('') +
-      '<div class="actions"><button class="btn acc sm" onclick="rinsOk(this,\'' + f.familiaId + '\')">✓ Revisada</button><button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">Abrir ficha</button></div></div>';
+      '<div class="tot small"><div>Total ' + money(f.total) + ' · pagado ' + money(f.pagado) + '</div><div>' + (f.saldo <= 0 ? '✅ completo' : 'falta ' + money(f.saldo)) + '</div></div>' + ph +
+      '<div class="actions">' + (allOk ? '<button class="btn acc sm" onclick="rinsAllOk(this,\'' + f.familiaId + '\')">✓ Inscripción y pago OK</button>' : '') +
+      '<button class="btn ' + (allOk ? 'sec' : 'acc') + ' sm" onclick="rinsOk(this,\'' + f.familiaId + '\')">✓ Inscripción revisada</button><button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">Abrir ficha</button></div></div>';
   }).join('');
   V(h);
 }
+function rinsReload(msg) { return call('inscripcionesARevisar').then(function (l) { RINS = l; renderRins(); if (msg) toast(msg); }); }
+function rinsFind(pid) { var o = null; RINS.forEach(function (f) { (f.pagos || []).forEach(function (p) { if (p.id === pid) o = p; }); }); return o; }
+function rinsConfirm(btn, pid) {
+  var p = rinsFind(pid), cta = p.cuentaId || v('rc' + pid);
+  if (!cta && p.metodo !== 'Efectivo' && !confirm('No elegiste la cuenta. ¿Confirmar igual?')) return;
+  busy(btn, call('confirmPayment', { id: pid, cuentaId: cta, monto: p.montoARS })).then(function (r) {
+    carnetToast(r.carnet); loadMeta(); return rinsReload('Confirmado' + (r.saldo > 0 ? ' · falta ' + money(r.saldo) : ' · ¡pago completo!'));
+  }).catch(fail);
+}
+function rinsReject(pid) { var m = prompt('Motivo del rechazo (ej: no llegó la transferencia):'); if (m === null) return; call('rejectPayment', { id: pid, motivo: m }).then(function () { return rinsReload('Rechazado'); }).catch(fail); }
+function rinsPayOk(btn, ids) {
+  busy(btn, call('markReviewed', { ids: ids })).then(function (d) {
+    return rinsReload('Pago OK ✓' + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') : ''));
+  }).catch(fail);
+}
+function rinsAllOk(btn, fid) {
+  var f = RINS.filter(function (x) { return x.familiaId === fid; })[0];
+  var pids = (f.pagos || []).map(function (p) { return p.id; });
+  busy(btn, call('markReviewed', { ids: pids }).then(function (d) {
+    return call('marcarInscRevisada', { ids: f.inscripciones.map(function (k) { return k.id; }) }).then(function (l) {
+      RINS = l; renderRins(); toast('Inscripción y pago OK ✓' + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') : ''));
+    });
+  })).catch(fail);
+}
+function askQ2(id) {
+  var p = rinsFind(id);
+  REV = REV || { dias: [], respondidas: [] };
+  openModal('<h2>Consultar a la secretaria</h2>' + (p ? '<div class="card">' + payLine(p) + '</div>' : '') +
+    '<label>¿Qué no concuerda?</label><textarea id="qTxt" rows="4" placeholder="Ej: en Mercado Pago veo $280.000, no $300.000. ¿Lo podés revisar?"></textarea>' +
+    '<div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="sendQ2(this,\'' + id + '\')">Enviar consulta</button></div>');
+}
+function sendQ2(btn, id) { busy(btn, call('askQuestion', { pagoId: id, pregunta: v('qTxt') })).then(function () { closeModal(); return rinsReload('Consulta enviada'); }).catch(fail); }
 function rinsOk(btn, fid) {
   var f = RINS.filter(function (x) { return x.familiaId === fid; })[0];
   busy(btn, call('marcarInscRevisada', { ids: f.inscripciones.map(function (k) { return k.id; }) })).then(function (l) { RINS = l; renderRins(); toast('Revisada ✓'); }).catch(fail);
 }
 function rinsAll(btn) {
-  if (!confirm('¿Marcar las ' + RINS.length + ' familias como revisadas?')) return;
-  var ids = []; RINS.forEach(function (f) { f.inscripciones.forEach(function (k) { ids.push(k.id); }); });
+  var list = RINS.filter(function (f) { return !RINS_F || rinsCat(f) === RINS_F; });
+  if (!confirm('¿Marcar las ' + list.length + ' familias como revisadas?' + (RINS_F !== 'debe' ? '\n(Solo la inscripción; los pagos se revisan aparte.)' : ''))) return;
+  var ids = []; list.forEach(function (f) { f.inscripciones.forEach(function (k) { ids.push(k.id); }); });
   busy(btn, call('marcarInscRevisada', { ids: ids })).then(function (l) { RINS = l; renderRins(); toast('Listo ✓'); }).catch(fail);
 }
 
