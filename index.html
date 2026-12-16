@@ -85,8 +85,10 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .st .ic{font-size:2rem}
 .st .rol{font-size:.8rem;font-weight:800;color:var(--sun);text-transform:uppercase;letter-spacing:.06em}
 .st .nom{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;font-size:1.2rem;color:var(--teal2);line-height:1.2}
-.flyer{display:block;margin:18px auto 0;border:0;padding:0;background:none;cursor:zoom-in;max-width:420px;width:100%}
-.flyer img{width:100%;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.flyers{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:18px auto 0;max-width:880px}
+@media(min-width:760px){.flyers{grid-template-columns:repeat(4,1fr)}}
+.flyer{display:block;border:0;padding:0;background:none;cursor:zoom-in;width:100%}
+.flyer img{width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .wa{display:flex;align-items:center;justify-content:center;gap:10px;background:#6fcf73;color:#fff;text-decoration:none;font-weight:800;font-size:1.35rem;padding:16px 20px;border-radius:16px;margin-top:8px;box-shadow:0 4px 0 #4fae55}
 .wa:active{transform:translateY(2px);box-shadow:0 2px 0 #4fae55}
 .donar{text-align:center;padding:22px;margin-top:16px}
@@ -156,7 +158,12 @@ footer a{color:#fff}
     <div class="card"><div class="ic">🎒</div><div><h3>Primaria y V.I.P.</h3><div>Del 11 al 29 de enero</div><div class="small">3 al 21 de Shevat</div></div></div>
     <div class="card"><div class="ic">🕙</div><div><h3>Horario de colonia</h3><div>Lunes a jueves de 10:00 a 16:00 hs</div><div>Viernes de 10:00 a 15:00 hs</div><div class="small">Boulogne Sur Mer 626</div></div></div>
   </div>
-  <button class="flyer" onclick="lbFlyer()" aria-label="Ver el flyer"><img src="fotos/flyer.jpg" loading="lazy" alt="Flyer Colonia Mini Gan Isroel 5787"></button>
+  <div class="flyers">
+    <button class="flyer" onclick="lbFlyer(0)" aria-label="Ver el flyer"><img src="fotos/flyer.jpg" loading="lazy" alt="Flyer Colonia Mini Gan Isroel 5787"></button>
+    <button class="flyer" onclick="lbFlyer(1)" aria-label="Ver el flyer de precios"><img src="fotos/flyer-precios.jpg" loading="lazy" alt="Precios y oficina abierta"></button>
+    <button class="flyer" onclick="lbFlyer(2)" aria-label="Ver el flyer de V.I.P"><img src="fotos/flyer-vip.jpg" loading="lazy" alt="V.I.P Mini Gan Isroel, Kita Vov y Zain"></button>
+    <button class="flyer" onclick="lbFlyer(3)" aria-label="Ver el flyer de Jeider Kita Alef"><img src="fotos/flyer-jeider.jpg" loading="lazy" alt="Jeider Kita Alef"></button>
+  </div>
 </div></section>
 
 <section id="sobre"><div class="wrap">
@@ -274,7 +281,7 @@ function copiarAlias() {
   else prompt('Copiá el alias:', a);
 }
 function lbQr() { LB.urls = [{ src: 'fotos/qr-donar.png' }]; LB.i = 0; lbShow(); document.getElementById('lb').classList.add('on'); }
-function lbFlyer() { LB.urls = [{ src: 'fotos/flyer.jpg' }]; LB.i = 0; lbShow(); document.getElementById('lb').classList.add('on'); }
+function lbFlyer(i) { LB.urls = ['flyer', 'flyer-precios', 'flyer-vip', 'flyer-jeider'].map(function (n) { return { src: 'fotos/' + n + '.jpg' }; }); LB.i = i || 0; lbShow(); document.getElementById('lb').classList.add('on'); }
 function lbStatic(i) { LB.urls = []; for (var k = 1; k <= GAL_N; k++) LB.urls.push({ src: galUrl(k) }); LB.i = i - 1; lbShow(); document.getElementById('lb').classList.add('on'); }
 var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

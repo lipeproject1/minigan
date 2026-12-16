@@ -485,11 +485,23 @@ VIEWS.inicio = function () {
     h += '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.chicos + '</b><span>chicos inscriptos</span></div><div class="stat"><b>' + d.familias + '</b><span>familias</span></div>' +
       '<div class="stat"><b style="color:var(--ok)">' + d.pagaron + '</b><span>pagaron todo</span></div><div class="stat"><b style="color:var(--bad)">' + d.deben + '</b><span>deben</span></div>' +
       '<div class="stat"><b>' + d.carnetsEnviados + '</b><span>carnets enviados</span></div><div class="stat"><b>' + d.madrijotNuevas + '</b><span>madrijot nuevas</span></div></div>';
+    var cks = Object.keys(d.cupos || {});
+    if (cks.length || (d.espera || []).length) {
+      h += '<div class="card"><h2>👶 Cupos</h2><div class="stats">' + cks.map(function (c) {
+        var x = d.cupos[c];
+        return '<div class="stat"><b style="color:' + (x.lleno ? 'var(--bad)' : 'var(--ok)') + '">' + x.ocupados + ' / ' + x.cupo + '</b><span>' + esc(c) + (x.lleno ? ' · lleno' : '') + '</span></div>';
+      }).join('') + '</div>' +
+        ((d.espera || []).length ? '<h3 style="margin-top:12px">⏳ Lista de espera (' + d.espera.length + ')</h3>' + d.espera.map(function (e, n) {
+          return '<div class="li" onclick="openFamily(\'' + e.familiaId + '\')"><div><b>' + (n + 1) + '. ' + esc(e.nombre) + ' ' + esc(e.apellido) + '</b><div class="small muted">' + esc(e.sala) + ' · anotado ' + fdate(e.creado) + '</div></div></div>';
+        }).join('') : '') +
+        '<p class="tiny muted">El cupo se cambia en Ajustes → Precios. Para darle el lugar a alguien de la lista: abrí la familia → "✓ Darle el lugar".</p></div>';
+    }
     if (d.finanzas) {
       var f = d.finanzas;
       h += '<div class="card"><h2>Plata</h2><div class="stats"><div class="stat"><b>' + money(f.cobrado) + '</b><span>cobrado</span></div><div class="stat"><b>' + money(f.pendiente) + '</b><span>falta cobrar</span></div>' +
         '<div class="stat"><b>' + money(f.gastos) + '</b><span>gastos</span></div><div class="stat"><b>' + money(f.sueldos) + '</b><span>sueldos</span></div>' +
-        '<div class="stat"><b style="color:' + (f.resultado >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + money(f.resultado) + '</b><span>resultado proyectado</span></div></div>' +
+        '<div class="stat"><b style="color:' + (f.resultado >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + money(f.resultado) + '</b><span>resultado proyectado</span></div>' +
+        '<div class="stat" style="cursor:pointer" onclick="show(\'pagos\')"><b>USD ' + Number(f.usd || 0).toLocaleString('es-AR') + '</b><span>💵 dólares recibidos' + (f.usdArs ? ' (≈ ' + money(f.usdArs) + ')' : '') + '</span></div></div>' +
         (d.gastosPorRevisar ? '<div class="banner warn" style="margin-bottom:0">' + d.gastosPorRevisar + ' gastos para revisar → <a href="#" onclick="show(\'gastos\');return false">ver</a></div>' : '') + '</div>';
     }
     h += '<div class="card"><h2>Cuentas</h2>' + d.cuentas.map(accBar).join('') + '</div>';
@@ -595,12 +607,13 @@ function renderFamily() {
   d.chicos.forEach(function (k, i) {
     var ins = k.inscripcion;
     h += '<div class="kid' + (ins ? ' on' : '') + '"><div class="kid-h"><div><b>' + esc(k.nombre) + ' ' + esc(k.apellido || '') + '</b> ' +
-      (ins ? '<span class="pill pri">' + esc(ins.sala) + '</span> ' + (ins.carnetEnviado ? '<span class="pill ok">carnet ✓</span>' : '') : '<span class="pill">no inscripto</span>') +
+      (ins ? '<span class="pill pri">' + esc(ins.sala) + '</span> ' + (ins.estado === 'Espera' ? '<span class="pill" style="background:#fdeeee;color:var(--bad)">⏳ lista de espera</span> ' : '') + (ins.carnetEnviado ? '<span class="pill ok">carnet ✓</span>' : '') : '<span class="pill">no inscripto</span>') +
       '<div class="small muted">' + esc([k.grado, k.sexo === 'N' ? 'Nena' : k.sexo === 'V' ? 'Varón' : '', k.salaAnterior ? 'antes: ' + k.salaAnterior : '', k.gradoSugerido && !k.inscripcion ? '(grado sugerido)' : ''].filter(String).join(' · ')) + '</div>' +
       (k.alergias ? '<div class="small" style="color:var(--bad)">⚠️ ' + esc(k.alergias) + '</div>' : '') +
-      (ins ? '<div class="small">' + weeksTxt(ins.semanasLista) + ' · <b>' + money(ins.precioFinal) + '</b>' + (Number(ins.descEarlyBird) ? ' <span class="tiny" style="color:var(--ok)">(EB −' + money(ins.descEarlyBird) + ')</span>' : '') + '</div>' : '') +
+      (ins ? '<div class="small">' + weeksTxt(ins.semanasLista) + ' · <b' + (ins.estado === 'Espera' ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>' + money(ins.precioFinal) + '</b>' + (ins.estado === 'Espera' ? ' <span class="tiny" style="color:var(--bad)">no se cobra mientras espera</span>' : '') + (Number(ins.descEarlyBird) ? ' <span class="tiny" style="color:var(--ok)">(EB −' + money(ins.descEarlyBird) + ')</span>' : '') + '</div>' : '') +
       '</div></div><div class="actions" style="margin-top:8px">' +
       '<button class="btn sec sm" onclick="enrollForm(' + i + ')">' + (ins ? 'Cambiar' : 'Inscribir') + '</button>' +
+      (ins && ins.estado === 'Espera' && can('directora,secretaria') ? '<button class="btn sm" onclick="setEnroll(\'' + ins.id + '\',\'Inscripto\')">✓ Darle el lugar</button>' : '') +
       (ins ? '<button class="btn ghost sm" onclick="setEnroll(\'' + ins.id + '\',\'Baja\')">Dar de baja</button>' : '') +
       (ins && can('directora') ? '<button class="btn ghost sm" onclick="changePrice(\'' + ins.id + '\',' + Number(ins.precioFinal) + ')">Cambiar precio</button>' : '') +
       (!ins && k.baja ? '<button class="btn ghost sm" onclick="setEnroll(\'' + k.baja.id + '\',\'Inscripto\')">Reactivar</button>' : '') +
@@ -709,6 +722,8 @@ function saveEnroll(btn, i) {
 function famPayload() { var f = FAM.familia; return { apellido: f.apellido, nombreMama: f.nombreMama, nombrePapa: f.nombrePapa, celMama: f.celMama, celPapa: f.celPapa, telCasa: f.telCasa, telEmergencia: f.telEmergencia, nombreEmergencia: f.nombreEmergencia, direccion: f.direccion, email: f.email }; }
 function setEnroll(id, estado) {
   if (estado === 'Baja' && !confirm('¿Dar de baja esta inscripción?')) return;
+  var esp = FAM && FAM.chicos.some(function (k) { return k.inscripcion && k.inscripcion.id === id && k.inscripcion.estado === 'Espera'; });
+  if (esp && estado === 'Inscripto' && !confirm('¿Sacarlo de la lista de espera y darle el lugar? Desde ahora cuenta en el cupo y se le cobra.')) return;
   call('setEnrollment', { id: id, estado: estado }).then(function (d) { famRefresh(d); toast(estado === 'Baja' ? 'Dado de baja' : 'Reactivado'); }).catch(fail);
 }
 function changePrice(id, cur) {
@@ -1807,6 +1822,7 @@ function renderSettings(pin) {
         fld('Mensual', 'prM' + i, p.precioMensual, 'inputmode="decimal"') + fld('Semanal', 'prS' + i, p.precioSemanal, 'inputmode="decimal"') +
         fld('Mensual early bird', 'prME' + i, p.precioMensualEB || '', 'inputmode="decimal"') + fld('Semanal early bird', 'prSE' + i, p.precioSemanalEB || '', 'inputmode="decimal"') + '</div>' +
         fld('Early bird efectivo — % de descuento (ej: 20, no el precio)', 'prEF' + i, p.efectivoPct || '', 'inputmode="decimal" placeholder="Ej: 20"') +
+        fld('Cupo — máximo de chicos (0 = sin límite)', 'prCU' + i, p.cupo || '', 'inputmode="numeric" placeholder="Sin límite"') +
         '<label class="chk"><input type="checkbox" id="prSM' + i + '"' + (String(p.soloMensual) === 'SI' ? ' checked' : '') + '><span>Siempre se cobra el mes completo (vengan las semanas que vengan)</span></label>' +
         '<div class="actions"><button class="btn sm" onclick="savePrice(this,' + i + ')">Guardar</button></div></div>';
     }).join('') + '</div>';
@@ -1922,7 +1938,7 @@ function savePrice(btn, i, lista) {
   var otra = lista === 'Otra', k = otra ? 'op' : 'pr';
   var p = (otra ? SET.preciosOtra : SET.precios)[i];
   var aplicar = confirm('¿Actualizar también las inscripciones de ' + p.categoria + (otra ? ' (otras comunidades)' : '') + ' que ya están hechas con estos precios?\n(Aceptar = sí · Cancelar = solo para las nuevas)');
-  busy(btn, call('savePrice', { lista: otra ? 'Otra' : '', categoria: p.categoria, precioMensual: numIn(v(k + 'M' + i)), precioSemanal: numIn(v(k + 'S' + i)), precioMensualEB: numIn(v(k + 'ME' + i)), precioSemanalEB: numIn(v(k + 'SE' + i)), soloMensual: $('#' + k + 'SM' + i).checked, efectivoPct: numIn(v(k + 'EF' + i)), aplicar: aplicar }))
+  busy(btn, call('savePrice', { lista: otra ? 'Otra' : '', categoria: p.categoria, precioMensual: numIn(v(k + 'M' + i)), precioSemanal: numIn(v(k + 'S' + i)), precioMensualEB: numIn(v(k + 'ME' + i)), precioSemanalEB: numIn(v(k + 'SE' + i)), soloMensual: $('#' + k + 'SM' + i).checked, efectivoPct: numIn(v(k + 'EF' + i)), cupo: $('#' + k + 'CU' + i) ? numIn(v(k + 'CU' + i)) : undefined, aplicar: aplicar }))
     .then(function (d) { SET = d; loadMeta(); toast('Precio guardado' + (aplicar ? ' · ' + d.cambiadas + ' inscripciones actualizadas' : '')); }).catch(fail);
 }
 function saveTar(btn, i, original) {

@@ -497,7 +497,26 @@ function gradoOptions(sel, sexo) {
   return '<option value="">Elegí…</option>' + list.map(function (g) { return '<option' + (norm(g.grado) === norm(sel) ? ' selected' : '') + '>' + esc(g.grado) + '</option>'; }).join('');
 }
 
+/** ¿Esta categoría ya llenó el cupo para este chico? (si ya tenía lugar en esa categoría, lo conserva) */
+function cupoLleno(k, sk) {
+  var c = sk && (S.cfg.cupos || {})[sk.categoria];
+  if (!c || !c.lleno) return false;
+  var ya = k.inscripcion && !k.inscripcion.espera && (S.cfg.salas || []).some(function (s) { return s.sala === k.inscripcion.sala && s.categoria === sk.categoria; });
+  return !ya;
+}
+function cupoBanner(k, sk) {
+  if (!cupoLleno(k, sk)) return '';
+  return '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid #d9534f;background:#fdeeee"><b>⏳ Ya se llenó el cupo de ' + esc(sk.categoria) + '</b>' +
+    '<div class="small" style="margin-top:4px">Podés anotar a ' + esc(k.nombre || 'tu hijo/a') + ' igual: <b>queda en lista de espera</b> y te avisamos si se libera un lugar. Mientras esté en lista de espera no hay que pagar.</div></div>';
+}
 function kidPrice(k) {
+  var s0 = salaFor(S.cfg, k.grado, k.sexo);
+  var p0 = kidPrice0(k);
+  if (p0 && (cupoLleno(k, s0) || (k.inscripcion && k.inscripcion.espera && !cupoLleno(k, s0) && false))) { p0.espera = true; p0.final = 0; p0.desc = 0; p0.modalidad = '⏳ lista de espera (no se paga por ahora)'; }
+  else if (p0 && k.inscripcion && k.inscripcion.espera) { p0.espera = true; p0.final = 0; p0.desc = 0; p0.modalidad = '⏳ lista de espera (no se paga por ahora)'; }
+  return p0;
+}
+function kidPrice0(k) {
   var already = k.inscripcion;
   var s = salaFor(S.cfg, k.grado, k.sexo);
   if (!s || !k.semanas.length) return null;
@@ -552,6 +571,7 @@ function kidCard(k, i) {
     (mesFijo ? '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid var(--acc,#e0a526);background:#fff8e6">' +
       '<b>📌 Importante para ' + esc(sk.categoria) + '</b><div class="small" style="margin-top:4px">Te preguntamos qué semanas viene <b>solo para organizarnos</b>. ' +
       'El costo es <b>el mismo</b> si viene 1, 2, 3 o 4 semanas: se paga el mes completo.</div></div>' : '') +
+    cupoBanner(k, sk) +
     weeksHtml +
     (mesFijo ? '<label class="chk' + (k.entiendeMes ? ' on' : '') + '" style="margin-top:8px"><input type="checkbox" ' + (k.entiendeMes ? 'checked' : '') + ' onchange="S.kids[' + i + '].entiendeMes=this.checked;this.parentNode.classList.toggle(\'on\',this.checked)">' +
       '<span>Entiendo que el costo es el mismo aunque venga menos semanas. *</span></label>' : '') +
@@ -630,11 +650,15 @@ function submitReg(btn) {
 function estadoHtml() {
   var r = S.estado, s = r.saldo || {}, h = stepsBar(4);
   var ins = (r.chicos || []).filter(function (k) { return k.inscripcion; });
-  h += estadoPasos(r, s, ins);
+  var espera = ins.filter(function (k) { return k.inscripcion.espera; }), act = ins.filter(function (k) { return !k.inscripcion.espera; });
+  if (espera.length) h += '<div class="card" style="border:2px solid #d9534f;background:#fdeeee"><h2>⏳ Lista de espera</h2><p class="small">' +
+    espera.map(function (k) { return '<b>' + esc(k.nombre) + '</b> (' + esc(k.inscripcion.sala) + ')'; }).join(', ') +
+    (espera.length > 1 ? ' quedaron' : ' quedó') + ' en lista de espera porque ya se llenó el cupo. Te vamos a avisar si se libera un lugar. Por ahora no hay que pagar por ' + (espera.length > 1 ? 'ellos' : 'este chico') + '.</p></div>';
+  if (act.length) h += estadoPasos(r, s, act);
   h += '<div class="card"><h2>Familia ' + esc(r.familia.apellido) + '</h2>';
   ins.forEach(function (k) {
     h += '<div class="tot"><div><b>' + esc(k.nombre) + '</b><div class="small muted">' + esc(k.inscripcion.sala) + ' · ' + esc(k.inscripcion.modalidad) + '</div></div>' +
-      '<div class="price">' + money(k.inscripcion.precioFinal) + '</div></div>';
+      (k.inscripcion.espera ? '<div class="price" style="color:#d9534f">⏳ Lista de espera</div></div>' : '<div class="price">' + money(k.inscripcion.precioFinal) + '</div></div>');
   });
   if (s.materiales) h += '<div class="tot"><div>Materiales</div><div class="price">' + money(s.materiales) + '</div></div>';
   if (s.staffDesc) h += '<div class="tot"><div>Sin cargo (familia del staff)</div><div class="price">−' + money(s.staffDesc) + '</div></div>';
