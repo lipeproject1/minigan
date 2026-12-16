@@ -103,6 +103,7 @@ section > .wrap > .lead{color:var(--mut);margin:0 0 18px}
 .otras .lang h4{margin:0 0 6px;color:var(--teal2)}
 .otras .lang[dir=rtl]{text-align:right;font-family:Arial,"Noto Sans Hebrew",sans-serif}
 .otras bdi{unicode-bidi:isolate}
+.otras a.lnk{unicode-bidi:isolate;display:inline-block;margin:4px 0;padding:4px 12px;border-radius:999px;background:#fff;border:1.5px solid var(--teal2);color:var(--teal2);font-weight:700;text-decoration:none;white-space:nowrap}
 .wa2{background:#6fcf73!important;box-shadow:0 5px 0 #4fae55!important}
 .aviso b{color:#b65a0b;font-size:1.15rem}
 .aviso p{margin:6px 0 12px}
@@ -233,18 +234,18 @@ footer a{color:#fff}
       <h3>Otras formas de donar</h3>
       <p>💵 <b>Efectivo:</b> contactá a la oficina.</p>
       <p>🏦 <b>Otros métodos de transferencia:</b> contactá a la oficina.</p>
-      <div class="ofi"><b>Oficina:</b> <span class="dO">Boulogne Sur Mer 626, PB</span><br>WhatsApp: <bdi dir="ltr" class="dW">+54 9 11 7245-2183</bdi> · <bdi dir="ltr" class="dM">oficina@miniganisroel.com.ar</bdi></div>
+      <div class="ofi"><b>Oficina:</b> <span class="dO">Boulogne Sur Mer 626, PB</span><br><a dir="ltr" class="dW lnk" href="https://wa.me/5491172452183" target="_blank" rel="noopener">💬 +54 9 11 7245-2183</a> <a dir="ltr" class="dM lnk" href="mailto:oficina@miniganisroel.com.ar">✉️ oficina@miniganisroel.com.ar</a></div>
       <div class="lang" lang="en">
         <h4>In English</h4>
         <p><b>Donate to the camp:</b> transfer to the alias <b><bdi dir="ltr" class="dA">odd.jla</bdi></b> (Mercado Pago) or scan the QR code. After donating, please send a photo of the receipt by WhatsApp or email, since this Mercado Pago account is shared.</p>
         <p>💵 <b>Cash:</b> please contact the office.<br>🏦 <b>Other transfer methods:</b> please contact the office.</p>
-        <p><b>Office:</b> Boulogne Sur Mer 626, ground floor · Monday to Friday, December 16–28, 10:00 am to 12:00 pm<br>WhatsApp: <bdi dir="ltr" class="dW">+54 9 11 7245-2183</bdi> · <bdi dir="ltr" class="dM">oficina@miniganisroel.com.ar</bdi></p>
+        <p><b>Office:</b> Boulogne Sur Mer 626, ground floor · Monday to Friday, December 16–28, 10:00 am to 12:00 pm<br><a dir="ltr" class="dW lnk" href="https://wa.me/5491172452183" target="_blank" rel="noopener">💬 +54 9 11 7245-2183</a> <a dir="ltr" class="dM lnk" href="mailto:oficina@miniganisroel.com.ar">✉️ oficina@miniganisroel.com.ar</a></p>
       </div>
       <div class="lang" lang="he" dir="rtl">
         <h4>בעברית</h4>
         <p><b>תרומה למחנה:</b> העברה לכינוי <b><bdi dir="ltr" class="dA">odd.jla</bdi></b> (מרקדו פאגו) או סריקת קוד ה־QR. לאחר התרומה, נא לשלוח צילום של הקבלה בוואטסאפ או במייל, כי חשבון המרקדו פאגו הזה משותף.</p>
         <p>💵 <b>מזומן:</b> נא ליצור קשר עם המשרד.<br>🏦 <b>אמצעי העברה אחרים:</b> נא ליצור קשר עם המשרד.</p>
-        <p><b>המשרד:</b> <bdi dir="ltr">Boulogne Sur Mer 626, PB</bdi> (קומת קרקע) · ימים שני עד שישי, 16–28 בדצמבר, 10:00–12:00<br>וואטסאפ: <bdi dir="ltr" class="dW">+54 9 11 7245-2183</bdi> · מייל: <bdi dir="ltr" class="dM">oficina@miniganisroel.com.ar</bdi></p>
+        <p><b>המשרד:</b> <bdi dir="ltr">Boulogne Sur Mer 626, PB</bdi> (קומת קרקע) · ימים שני עד שישי, 16–28 בדצמבר, 10:00–12:00<br><a dir="ltr" class="dW lnk" href="https://wa.me/5491172452183" target="_blank" rel="noopener">💬 +54 9 11 7245-2183</a> <a dir="ltr" class="dM lnk" href="mailto:oficina@miniganisroel.com.ar">✉️ oficina@miniganisroel.com.ar</a></p>
       </div>
     </div>
   </div>
@@ -359,7 +360,9 @@ function render(d) {
     if (d.email) env.push('<a class="btn alt" href="mailto:' + esc(d.email) + '?subject=' + encodeURIComponent('Comprobante de donación') + '">✉️ Mandar por mail</a>');
     document.getElementById('dEnviar').innerHTML = env.join('') || '';
     var setAll = function (cl, t) { if (t) [].forEach.call(document.querySelectorAll('.' + cl), function (e) { e.textContent = t; }); };
-    setAll('dA', d.donar.alias); setAll('dW', d.whatsapp); setAll('dM', d.email); setAll('dO', d.oficina);
+    setAll('dA', d.donar.alias); setAll('dO', d.oficina);
+    [].forEach.call(document.querySelectorAll('a.dW'), function (e) { if (waN.length >= 8) { e.textContent = '💬 ' + d.whatsapp; e.href = 'https://wa.me/' + waN; } });
+    [].forEach.call(document.querySelectorAll('a.dM'), function (e) { if (d.email) { e.textContent = '✉️ ' + d.email; e.href = 'mailto:' + d.email; } });
     document.getElementById('dTit').textContent = [d.donar.titular ? 'Titular: ' + d.donar.titular : '', d.donar.tipo].filter(String).join(' · ');
     var fl = document.getElementById('fDonar'); if (fl) fl.style.display = '';
     document.getElementById('iDonar').style.display = '';
