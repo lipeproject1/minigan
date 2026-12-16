@@ -442,7 +442,7 @@ function loadCarnets() {
     RINS = l; var b = $('#rinsBox'); if (!b) return;
     b.innerHTML = l.length ? '<div class="banner warn" style="cursor:pointer" onclick="show(\'revisarInsc\')">📝 <b>' + l.length + (l.length === 1 ? ' familia nueva' : ' familias nuevas') + '</b> con inscripciones para revisar → ver</div>' : '';
   }).catch(function () {});
-  call('carnetsPendientes').then(function (l) { CARNETS = l; renderCarnets(); }).catch(function () {}); }
+  if (can('directora')) call('carnetsPendientes').then(function (l) { CARNETS = l; renderCarnets(); }).catch(function () {}); }
 function renderCarnets() {
   var box = $('#carnetsBox'); if (!box) return;
   if (!CARNETS.length) { box.innerHTML = ''; return; }
@@ -588,7 +588,7 @@ function renderFamily() {
     '<div class="tot big"><div>Saldo</div><div style="color:' + (s.saldo > 0 ? 'var(--bad)' : 'var(--ok)') + '">' + money(s.saldo) + '</div></div>' +
     (d.cuentaSugerida && s.saldo > 0 ? '<div class="small muted">Cuenta asignada para transferir: <b>' + esc(d.cuentaSugerida) + '</b></div>' : '') +
     '<div class="actions"><button class="btn acc" onclick="payForm()">💵 Cargar pago</button>' +
-    '<button class="btn sec" onclick="sendCarnet()">🎟️ ' + (d.chicos.some(function (k) { return k.inscripcion && k.inscripcion.carnetEnviado; }) ? 'Reenviar carnet' : 'Mandar carnet') + '</button></div><div id="payform"></div></div>';
+    (can('directora') ? '<button class="btn sec" onclick="sendCarnet()">🎟️ ' + (d.chicos.some(function (k) { return k.inscripcion && k.inscripcion.carnetEnviado; }) ? 'Reenviar carnet' : 'Mandar carnet') + '</button>' : '') + '</div><div id="payform"></div></div>';
 
   // Chicos
   h += '<div class="sect">Chicos</div>';
@@ -710,11 +710,12 @@ function payForm() {
   var cuentas = META.cuentas.filter(function (a) { return a.activa; });
   $('#payform').innerHTML = '<div class="card" style="background:#fbfaf6"><div class="grid2">' +
     sel('Concepto', 'pC', ['Cuota', 'Donación'], 'Cuota') +
-    sel('Cómo pagó', 'pM', [['Efectivo', 'Efectivo (pesos)'], ['Transferencia', 'Transferencia'], ['Mercado Pago', 'Mercado Pago'], ['Dólares', 'Efectivo en dólares'], ['Otro', 'Otro']], 'Efectivo', 'onchange="payModeChange()"') +
+    sel('Cómo pagó', 'pM', [['Efectivo', 'Efectivo (pesos)'], ['Transferencia', 'Transferencia'], ['Mercado Pago', 'Mercado Pago'], ['Dólares', '💵 Dólares (efectivo)'], ['Otro', 'Otro']], 'Efectivo', 'onchange="payModeChange()"') +
     '<div id="pCtaW" class="hide">' + sel('¿A qué cuenta?', 'pCta', [['', 'Elegí…']].concat(cuentas.map(function (a) { return [a.id, a.alias + (a.limite ? ' (quedan ' + money(Math.max(0, a.restante)) + ')' : '')]; })), '', 'onchange="payCheck()"') + '</div>' +
     fld('Monto', 'pMo', FAM.saldo.saldo > 0 ? Math.round(FAM.saldo.saldo) : '', 'inputmode="decimal" oninput="payCheck()"') +
-    '<div id="pTcW" class="hide">' + fld('Tipo de cambio (pesos por dólar)', 'pTc', META.tipoCambio || '', 'inputmode="decimal" oninput="payCheck()"') + '</div>' +
-    fld('Fecha', 'pF', today(), 'type="date"') + '<div id="pTiW" class="hide">' + fld('Titular de la cuenta que transfirió', 'pTi', '') + '</div>' + fld('Nota', 'pN', '') + '</div>' +
+    '<div id="pTcW" class="hide">' + fld('Tipo de cambio (pesos por dólar)', 'pTc', META.tipoCambio || '', 'inputmode="decimal" oninput="payCheck()"') +
+      '<div class="tiny muted">Dólar blue más bajo (compra), se toma solo de dolarhoy.com cada hora' + (META.dolarInfo ? ': ' + esc(META.dolarInfo) : '') + '. Si hace falta, lo podés cambiar.</div></div>' +
+    fld('Fecha', 'pF', today(), 'type="date"') + '<div><label>Comprobante (foto o PDF, opcional)</label><input type="file" id="pFile" accept="image/*,application/pdf"></div>' + '<div id="pTiW" class="hide">' + fld('Titular de la cuenta que transfirió', 'pTi', '') + '</div>' + fld('Nota', 'pN', '') + '</div>' +
     '<div id="pWarn"></div><label class="chk on"><input type="checkbox" id="pMail" checked><span>Mandar mail de "pago recibido"</span></label>' +
     '<div class="actions"><button class="btn sec sm" onclick="$(\'#payform\').innerHTML=\'\'">Cancelar</button><button class="btn acc" onclick="savePay(this)">Guardar pago</button></div></div>';
   payModeChange();
@@ -743,7 +744,9 @@ function savePay(btn, confirmar) {
   var m = v('pM');
   var p = { familiaId: FAM.familia.id, concepto: v('pC'), metodo: m === 'Dólares' ? 'Efectivo' : m, moneda: m === 'Dólares' ? 'USD' : 'ARS', monto: numIn(v('pMo')),
     tipoCambio: numIn(v('pTc')), cuentaId: v('pCta'), fecha: v('pF'), titular: v('pTi'), nota: v('pN'), mandarMail: v('pMail'), confirmar: !!confirmar };
-  busy(btn, call('addPayment', p)).then(function (d) {
+  var fl = $('#pFile') && $('#pFile').files[0];
+  var go = fl ? readFile(fl, 1800).then(function (r) { p.comprobante = { mime: r.mime, data: r.data }; return call('addPayment', p); }) : call('addPayment', p);
+  busy(btn, go).then(function (d) {
     if (d.necesitaConfirmar) {
       if (confirm(d.warning.texto + '\n\n¿Guardarlo igual?')) savePay(btn, true);
       return;
@@ -873,8 +876,8 @@ function niSave(btn) {
 
 // ---------------------------------------------------------------- pagos y cuentas
 VIEWS.pagos = function () {
-  Promise.all([call('pendingPayments'), call('accounts')]).then(function (r) {
-    var pend = r[0], acc = r[1];
+  Promise.all([call('pendingPayments'), call('accounts'), call('dollarsIn')]).then(function (r) {
+    var pend = r[0], acc = r[1], usd = r[2];
     var h = '<div class="card"><h2>Comprobantes por confirmar (' + pend.length + ')</h2>';
     if (!pend.length) h += '<p class="muted">No hay comprobantes pendientes. 👍</p>';
     pend.forEach(function (p) {
@@ -885,6 +888,13 @@ VIEWS.pagos = function () {
         '<button class="btn sm" onclick="confirmPay(this,\'' + p.id + '\')">✓ Confirmar</button><button class="btn ghost sm" onclick="rejectPay(\'' + p.id + '\')">Rechazar</button>' +
         '<button class="btn ghost sm" onclick="openFamily(\'' + p.familiaId + '\')">Ver familia</button></div></div>';
     });
+    h += '</div><div class="card"><h2>💵 Dólares recibidos</h2>' +
+      '<div class="tot big"><div>Total en dólares</div><div>USD ' + usd.totalUsd.toLocaleString('es-AR') + '</div></div>' +
+      '<div class="tot small"><div>Equivale a (al cambio de cada día)</div><div>' + money(usd.totalArs) + '</div></div>' +
+      (usd.pagos.length ? usd.pagos.map(function (x) {
+        return '<div class="li" onclick="openFamily(\'' + x.familiaId + '\')"><div><b>' + esc(x.familia) + '</b><div class="small muted">' + fdate(x.fecha) + ' · cambio ' + money(x.tc) + (x.por ? ' · ' + esc(x.por) : '') + '</div></div><div style="text-align:right"><b>USD ' + x.usd.toLocaleString('es-AR') + '</b><div class="tiny muted">' + money(x.ars) + '</div></div></div>';
+      }).join('') : '<p class="muted small">Todavía no entraron pagos en dólares.</p>') +
+      '<p class="small muted">Para cargar un pago en dólares: en la familia, "💵 Cargar pago" → Cómo pagó: <b>💵 Dólares (efectivo)</b>.</p>';
     h += '</div><div class="card"><h2>Cuentas y límites</h2>' + acc.filter(function (a) { return a.activa; }).map(accBar).join('') +
       '<p class="small muted">Cuando una cuenta se acerca al límite, a los padres se les muestra otra cuenta automáticamente.' + (can('directora') ? ' Límites y cuentas se cambian en <a href="#" onclick="show(\'ajustes\');return false">Ajustes</a>.' : '') + '</p></div>';
     V(h);
@@ -1441,7 +1451,7 @@ var RC = null, RC_TEMAS = ['Inscripción', 'Precios y pagos', 'Madrijot', 'Compr
 VIEWS.recordar = function () { call('reminders').then(function (d) { RC = d; renderRC(); }).catch(fail); };
 function renderRC(edit) {
   var e = edit || {};
-  var h = '<div class="card"><h2>📝 Things to Remember for Next Year</h2><p class="small muted">Anotá lo que aprendieron este año para hacerlo mejor la próxima colonia. Queda guardado para siempre.</p>' +
+  var h = '<div class="card"><h2>📝 Things to Remember for Next Year</h2><p class="small muted">Anotá lo que aprendieron este año para hacerlo mejor la próxima colonia. Queda guardado para siempre.</p>' + (USER.rol === 'secretaria' ? '<div class="banner info">Lo que anotes acá lo lee la dirección. Vos ves solo tus notas.</div>' : '') +
     '<label>' + (e.id ? 'Corregir' : '¿Qué hay que recordar?') + '</label><textarea id="rcT" rows="3" placeholder="Ej: Comprar las bandejas de aluminio en Nacoa, son más baratas">' + esc(e.texto || '') + '</textarea>' +
     sel('Tema', 'rcG', RC_TEMAS.map(function (t) { return [t, t]; }), e.tema || 'Otro') +
     '<div class="actions"><button class="btn acc" onclick="saveRC(this,\'' + (e.id || '') + '\')">' + (e.id ? 'Guardar' : 'Agregar') + '</button>' + (e.id ? '<button class="btn ghost" onclick="renderRC()">Cancelar</button>' : '') + '</div></div>';
@@ -1465,6 +1475,34 @@ function editRC(id) { renderRC(RC.filter(function (r) { return r.id === id; })[0
 function delRC(id) { if (!confirm('¿Borrar esta nota?')) return; call('deleteReminder', { id: id }).then(function (d) { RC = d; renderRC(); }).catch(fail); }
 
 VIEWS.comparar = function () { call('priceBook').then(function (d) { PB = d; renderPB(); }).catch(fail); };
+var PB_ORDEN = 'producto';
+function pbAll(orden) {
+  if (orden) PB_ORDEN = orden;
+  var rows = [];
+  (PB.productos || []).forEach(function (g) {
+    var min = g.tiendas.length ? g.tiendas[0].precio : 0;
+    g.tiendas.forEach(function (t) { rows.push({ producto: g.producto, cantidad: t.cantidad, tienda: t.tienda, precio: t.precio, fecha: t.fecha, tipo: t.tipo, barato: g.tiendas.length > 1 && t.precio === min }); });
+  });
+  var cmp = function (a, b, k) { return normTxt(a[k]).localeCompare(normTxt(b[k])); };
+  rows.sort(function (a, b) { return PB_ORDEN === 'tienda' ? (cmp(a, b, 'tienda') || cmp(a, b, 'producto')) : (cmp(a, b, 'producto') || a.precio - b.precio); });
+  var porT = PB_ORDEN === 'tienda';
+  var h = '<div class="card noprint"><div class="actions" style="margin-top:0"><button class="btn ghost sm" onclick="renderPB()">← Volver</button>' +
+    '<button class="btn ' + (porT ? 'ghost' : 'sec') + ' sm" onclick="pbAll(\'producto\')">Por producto</button>' +
+    '<button class="btn ' + (porT ? 'sec' : 'ghost') + ' sm" onclick="pbAll(\'tienda\')">Por negocio</button>' +
+    '<button class="btn sec sm" onclick="window.print()">🖨️ Imprimir</button></div></div>' +
+    '<div class="card"><h2>🏷️ Todos los precios <span class="muted small">' + rows.length + '</span></h2>' +
+    '<p class="small muted">El último precio de cada producto en cada negocio. ⭐ = el más barato.</p>' +
+    '<div class="scroll"><table class="t"><tr><th>' + (porT ? 'Negocio' : 'Producto') + '</th><th>' + (porT ? 'Producto' : 'Negocio') + '</th><th>Tamaño</th><th style="text-align:right">Precio</th><th>Fecha</th></tr>';
+  var prev = '';
+  rows.forEach(function (r) {
+    var k1 = porT ? r.tienda : r.producto, k2 = porT ? r.producto : r.tienda;
+    var nuevo = normTxt(k1) !== prev; prev = normTxt(k1);
+    h += '<tr' + (nuevo ? ' style="border-top:2px solid var(--line)"' : '') + '><td>' + (nuevo ? '<b>' + esc(k1) + '</b>' : '') + '</td><td>' + esc(k2) + (r.tipo === 'Visto' ? ' <span class="tiny muted">(visto)</span>' : '') + '</td>' +
+      '<td class="small">' + esc(r.cantidad || '') + '</td><td style="text-align:right;white-space:nowrap">' + (r.barato ? '⭐ ' : '') + '<b>' + money(r.precio) + '</b></td><td class="small">' + (r.fecha ? fdate(r.fecha).slice(0, 5) : '') + '</td></tr>';
+  });
+  h += '</table></div></div>';
+  $('#view').innerHTML = h; window.scrollTo(0, 0);
+}
 function pbForm(e) {
   e = e || {};
   var prods = (PB.productos || []).map(function (g) { return g.producto; });
@@ -1480,7 +1518,7 @@ function pbForm(e) {
 }
 function renderPB(edit) {
   var q = normTxt(PB_Q), list = (PB.productos || []).filter(function (g) { return !q || normTxt(g.producto + ' ' + g.tiendas.map(function (t) { return t.tienda; }).join(' ')).indexOf(q) >= 0; });
-  var h = pbForm(edit) + '<div class="card"><h3>📒 Mis precios</h3>' +
+  var h = '<div class="actions" style="margin-top:0"><button class="btn sec" onclick="pbAll()">📄 Ver todo en una página</button></div>' + pbForm(edit) + '<div class="card"><h3>📒 Mis precios</h3>' +
     '<input id="pbQ" placeholder="🔍 Buscar producto o negocio…" value="' + esc(PB_Q) + '" oninput="PB_Q=this.value;renderPBList()">' +
     '<div id="pbList">' + pbList(list) + '</div></div>';
   $('#view').innerHTML = h;
