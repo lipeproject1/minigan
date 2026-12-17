@@ -1356,6 +1356,21 @@ function renderReview() {
   var h = '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.pendientes + '</b><span>pagos para revisar</span></div>' +
     '<div class="stat"><b>' + d.consultasAbiertas.length + '</b><span>consultas esperando respuesta</span></div>' +
     '<div class="stat"><b style="color:var(--ok)">' + d.revisados + '</b><span>revisados OK (' + money(d.revisadoTotal) + ')</span></div></div>';
+  if ((d.porDirectora || []).length) {
+    h += '<div class="card"><h2>👩‍💼 Plata revisada por cada directora</h2><p class="small muted">Cada pago revisado OK queda a nombre de quien lo revisó: esa plata le corresponde a ella.</p>' +
+      d.porDirectora.map(function (b, i) {
+        var row = function (l, v, st) { return '<div class="tot small"' + (st ? ' style="' + st + '"' : '') + '><div>' + l + '</div><div>' + v + '</div></div>'; };
+        return '<div class="kid" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(b.nombre) + '</b> <span class="tiny muted">' + b.n + ' pago' + (b.n === 1 ? '' : 's') + '</span></div><div class="price">' + money(b.total) + '</div></div>' +
+          (b.efectivo ? row('💵 Efectivo (pesos)', money(b.efectivo)) : '') +
+          (b.usd ? row('💵 Dólares', 'USD ' + b.usd.toLocaleString('es-AR') + ' <span class="tiny muted">(≈ ' + money(b.usdArs) + ')</span>') : '') +
+          b.cuentas.map(function (c) { return row('🏦 ' + esc(c.alias), money(c.monto)); }).join('') +
+          (b.otros ? row('Otros / sin cuenta', money(b.otros)) : '') +
+          '<details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--pri)">Ver los ' + b.n + ' pagos</summary>' +
+          b.pagos.map(function (p) {
+            return '<div class="li" style="cursor:pointer" onclick="' + (p.familiaId ? 'openFamily(\'' + p.familiaId + '\')' : '') + '"><div><b>' + esc(p.familia) + '</b><div class="tiny muted">' + fdate(p.fecha) + ' · ' + esc(p.metodo) + (p.cuenta ? ' · ' + esc(p.cuenta) : '') + (p.revisadoEl ? ' · revisado ' + fdate(p.revisadoEl) : '') + '</div></div><div class="price">' + (p.usd ? 'USD ' + p.usd.toLocaleString('es-AR') : money(p.monto)) + '</div></div>';
+          }).join('') + '</details></div>';
+      }).join('') + '</div>';
+  }
   if (d.respondidas.length) {
     h += '<div class="card" style="border-color:var(--acc)"><h2>💬 Respuestas de la secretaria</h2>' + d.respondidas.map(function (q) {
       return '<div class="kid">' + (q.pago ? payLine(q.pago) : '') + '<div class="small" style="margin-top:8px"><b>Tu consulta:</b> ' + esc(q.pregunta) + '</div>' +
