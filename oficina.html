@@ -651,6 +651,7 @@ function renderCnt() {
   h += '<h3 style="margin-top:14px">💰 Pagos</h3>' + (d.pagos.length ? d.pagos.map(function (p) {
     return '<div class="li" style="cursor:default"><div><b>' + fdate(p.fecha) + '</b> · ' + esc(p.metodo) + (p.cuenta ? ' · ' + esc(p.cuenta) : '') +
       (p.usd ? '<div class="small"><b>USD ' + p.usd.toLocaleString('es-AR') + '</b> × ' + money(p.tipoCambio) + ' (dólar de ese día)</div>' : '') +
+      (p.vuelto ? '<div class="small">↩️ Vuelto: <b>' + (p.vueltoMoneda === 'USD' ? 'USD ' + p.vuelto.toLocaleString('es-AR') : money(p.vuelto) + ' en pesos') + '</b></div>' : '') +
       '<div class="tiny muted">' + (p.estado === 'Pendiente' ? '⏳ comprobante sin confirmar · ' : '') + (p.revisado ? '✓ revisado por ' + esc(p.revisadoPor) : 'sin revisar') + (p.registradoPor ? ' · cargó ' + esc(p.registradoPor) : '') + '</div></div>' +
       '<div style="text-align:right"><div class="price">' + money(p.monto) + '</div>' + (p.comprobante ? '<button class="btn ghost sm" onclick="viewFile(\'' + p.comprobante + '\')">📎</button>' : '') + '</div></div>';
   }).join('') : '<p class="muted">Todavía no hay pagos cargados.</p>') +
@@ -907,6 +908,7 @@ function payForm() {
     fld('Monto', 'pMo', FAM.saldo.saldo > 0 ? Math.round(FAM.saldo.saldo) : '', 'inputmode="decimal" oninput="payCheck()"') +
     '<div id="pTcW" class="hide">' + fld('Tipo de cambio (pesos por dólar)', 'pTc', META.tipoCambio || '', 'inputmode="decimal" oninput="payCheck()"') +
       '<div class="tiny muted">Dólar blue más bajo (compra), se toma solo de dolarhoy.com cada hora' + (META.dolarInfo ? ': ' + esc(META.dolarInfo) : '') + '. Si hace falta, lo podés cambiar.</div></div>' +
+    '<div><label>¿Le dieron vuelto?</label><div style="display:flex;gap:6px"><input id="pVu" inputmode="decimal" placeholder="0" oninput="payCheck()" style="flex:1"><select id="pVuM" onchange="payCheck()" style="width:auto"><option value="ARS">pesos</option><option value="USD">dólares</option></select></div></div>' +
     fld('Fecha', 'pF', today(), 'type="date"') + '<div><label>Comprobante (foto o PDF, opcional)</label><input type="file" id="pFile" accept="image/*,application/pdf"></div>' + '<div id="pTiW" class="hide">' + fld('Titular de la cuenta que transfirió', 'pTi', '') + '</div>' + fld('Nota', 'pN', '') + '</div>' +
     '<div id="pWarn"></div><label class="chk on"><input type="checkbox" id="pMail" checked><span>Mandar mail de "pago recibido"</span></label>' +
     '<div class="actions"><button class="btn sec sm" onclick="$(\'#payform\').innerHTML=\'\'">Cancelar</button><button class="btn acc" onclick="savePay(this)">Guardar pago</button></div></div>';
@@ -922,7 +924,13 @@ var payT = null;
 function payCheck() {
   var m = v('pM'), cta = v('pCta'), w = $('#pWarn'); if (!w) return;
   var monto = numIn(v('pMo'));
-  if (m === 'Dólares') { w.innerHTML = monto ? '<div class="small muted">= ' + money(monto * numIn(v('pTc'))) + ' pesos</div>' : ''; return; }
+  var vu = numIn(v('pVu')) || 0, vuM = v('pVuM'), tcv = numIn(v('pTc')) || META.tipoCambio || 0;
+  if (m === 'Dólares' || vu) {
+    var bruto = m === 'Dólares' ? monto * tcv : monto, vuA = vuM === 'USD' ? vu * tcv : vu;
+    w.innerHTML = monto ? '<div class="small">' + (m === 'Dólares' ? 'USD ' + monto + ' × ' + money(tcv) + ' = ' + money(bruto) : 'Pagó ' + money(bruto)) +
+      (vu ? ' − vuelto ' + (vuM === 'USD' ? 'USD ' + vu + ' (' + money(vuA) + ')' : money(vu)) + ' = <b>' + money(bruto - vuA) + '</b> queda como pago' : '') + '</div>' : '';
+    if (m === 'Dólares') return;
+  }
   if (!(m === 'Transferencia' || m === 'Mercado Pago') || !cta || !monto) { w.innerHTML = ''; return; }
   clearTimeout(payT);
   payT = setTimeout(function () {
@@ -935,7 +943,7 @@ function payCheck() {
 function savePay(btn, confirmar) {
   var m = v('pM');
   var p = { familiaId: FAM.familia.id, concepto: v('pC'), metodo: m === 'Dólares' ? 'Efectivo' : m, moneda: m === 'Dólares' ? 'USD' : 'ARS', monto: numIn(v('pMo')),
-    tipoCambio: numIn(v('pTc')), cuentaId: v('pCta'), fecha: v('pF'), titular: v('pTi'), nota: v('pN'), mandarMail: v('pMail'), confirmar: !!confirmar };
+    tipoCambio: numIn(v('pTc')), vuelto: numIn(v('pVu')) || 0, vueltoMoneda: v('pVuM'), cuentaId: v('pCta'), fecha: v('pF'), titular: v('pTi'), nota: v('pN'), mandarMail: v('pMail'), confirmar: !!confirmar };
   var fl = $('#pFile') && $('#pFile').files[0];
   var go = fl ? readFile(fl, 1800).then(function (r) { p.comprobante = { mime: r.mime, data: r.data }; return call('addPayment', p); }) : call('addPayment', p);
   busy(btn, go).then(function (d) {
@@ -1550,18 +1558,42 @@ function renderReview() {
       return '<div class="kid">' + (q.pago ? payLine(q.pago) : '') + '<div class="small" style="margin-top:6px"><b>Consulta:</b> ' + esc(q.pregunta) + ' <span class="tiny muted">(' + fdate(q.creado) + ')</span></div></div>';
     }).join('') + '</div>';
   }
-  if (!d.dias.length) h += '<div class="card"><p class="muted">No hay pagos nuevos para revisar. 👍</p></div>';
-  d.dias.forEach(function (dia) {
-    h += '<div class="card"><div class="kid-h"><h2 style="margin:0">' + fdate(dia.fecha) + '</h2><button class="btn sm" onclick="revOk(' + esc(JSON.stringify(dia.pagos.map(function (p) { return p.id; }))) + ')">✓ Todo el día OK</button></div>' +
-      '<div class="small" style="margin:8px 0">' + dia.metodos.map(function (m) { return esc(m.metodo) + ': <b>' + money(m.monto) + '</b>'; }).join(' · ') + (dia.usd ? ' · USD ' + dia.usd : '') + ' · <b>Total ' + money(dia.total) + '</b></div>' +
-      dia.pagos.map(function (p) {
-        return '<div class="li" style="cursor:default;flex-wrap:wrap"><div style="flex:1 1 220px">' + payLine(p) + payInfo(p.info) + '</div><div style="display:flex;gap:4px;flex:none;margin-left:auto">' +
-          (p.comprobante ? '<button class="btn ghost sm" onclick="viewFile(\'' + p.comprobante + '\')">📎</button>' : '') +
-          '<button class="btn ghost sm" title="Abrir familia" onclick="openFamily(\'' + p.familiaId + '\')">👪</button>' +
-          '<button class="btn sm" title="Está bien" onclick="revOk([\'' + p.id + '\'])">✓</button><button class="btn sec sm" title="Consultar" onclick="askQ(\'' + p.id + '\')">❓</button></div></div>';
-      }).join('') + '</div>';
-  });
+  var fams = d.familias || [];
+  if (!fams.length) h += '<div class="card"><p class="muted">No hay pagos nuevos para revisar. 👍</p></div>';
+  h += fams.map(function (f) {
+    var row = function (l, v, st) { return '<div class="tot"' + (st ? ' style="' + st + '"' : '') + '><div>' + l + '</div><div>' + v + '</div></div>'; };
+    var dif = f.saldo;
+    return '<div class="card" id="rf_' + f.familiaId + '"><div class="kid-h"><div><b style="font-size:20px">' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama) + '</span></div>' +
+      '<button class="btn ghost sm" title="Abrir ficha" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' +
+      (f.chicos.length ? f.chicos.map(function (k) {
+        return '<div class="tot" style="align-items:flex-start"><div><b>' + esc(k.nombre) + '</b> · <span>' + esc(k.sala) + '</span>' +
+          '<div class="small" style="color:' + (k.pct ? 'var(--ok)' : 'var(--muted)') + '">' + esc(k.etiqueta) + (k.pct ? ' <span class="muted">(lista ' + money(k.precioLista) + ')</span>' : '') + '</div></div>' +
+          '<div class="price">' + money(k.precio) + '</div></div>';
+      }).join('') : '<p class="muted small">Sin chicos inscriptos.</p>') +
+      (f.materiales ? row('Materiales', '+' + money(f.materiales)) : '') +
+      (f.beca ? row('🎓 Beca' + (f.becaTxt ? ' (' + esc(f.becaTxt) + ')' : ''), '−' + money(f.beca), 'color:var(--ok)') : '') +
+      (f.regalo ? row('🎁 Regalo' + (f.regaloTxt ? ' (' + esc(f.regaloTxt) + ')' : ''), '−' + money(f.regalo), 'color:var(--ok)') : '') +
+      (f.staff ? row('Staff · no paga', '−' + money(f.staffDesc), 'color:var(--ok)') : '') +
+      (f.acuerdo ? '<div class="small" style="margin:6px 0;padding:6px 10px;background:#fff7e6;border-radius:8px">🤝 <b>Acuerdo:</b> ' + esc(f.acuerdo) + '</div>' : '') +
+      row('<b style="font-size:17px">Tiene que pagar</b>', '<b style="font-size:19px">' + money(f.total) + '</b>', 'border-top:2px solid var(--ink)') +
+      (f.pagos || []).map(function (q) {
+        return '<div class="small" style="margin:4px 0;padding:6px 10px;background:#f3faf9;border-radius:8px">💰 ' + fdate(q.fecha) + ' · ' +
+          (q.usd ? '<b>USD ' + q.usd.toLocaleString('es-AR') + '</b> a ' + money(q.tipoCambio) + ' el dólar = ' + money(Math.round(q.usd * q.tipoCambio)) : esc(q.metodo) + (q.cuenta ? ' → ' + esc(q.cuenta) : '')) +
+          (q.vuelto ? '<br>↩️ <b>Vuelto: ' + (q.vueltoMoneda === 'USD' ? 'USD ' + q.vuelto.toLocaleString('es-AR') : money(q.vuelto) + ' en pesos') + '</b>' : '') +
+          ' → <b>' + money(q.montoARS) + '</b>' + (q.comprobante ? ' <a href="#" onclick="viewFile(\'' + q.comprobante + '\');return false">📎</a>' : '') + '</div>';
+      }).join('') +
+      row('Pagó', money(f.pagado) + (dif === 0 ? ' <span style="color:var(--ok)">✅</span>' : dif < 0 ? ' <span style="color:var(--warn)">⚠️ ' + money(-dif) + ' de más</span>' : ' <span style="color:var(--bad)">· falta ' + money(dif) + '</span>')) +
+      '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label></div>';
+  }).join('');
   V(h);
+}
+function revFamOk(el, fid) {
+  var f = (REV.familias || []).filter(function (x) { return x.familiaId === fid; })[0]; if (!f) return;
+  el.disabled = true;
+  call('markReviewed', { ids: f.pagoIds }).then(function (d) {
+    REV = d; renderReview();
+    toast('Pago OK ✓ · ' + money(f.aRevisar) + ' a nombre de ' + USER.nombre + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') : ''));
+  }).catch(function (e) { el.disabled = false; el.checked = false; fail(e); });
 }
 function revOk(ids) { call('markReviewed', { ids: ids }).then(function (d) { REV = d; renderReview(); toast((ids.length > 1 ? ids.length + ' pagos marcados OK' : 'Marcado OK ✓') + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') + ' (en Inicio → Carnets para mandar)' : '')); }).catch(fail); }
 function findPay(id) {
