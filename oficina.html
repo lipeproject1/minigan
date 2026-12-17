@@ -305,6 +305,7 @@ var TABS = [
   ['inicio', 'Inicio', ['directora', 'secretaria', 'jefa']],
   ['revisarInsc', 'Inscripciones a revisar', ['directora', 'secretaria']],
   ['revisar', 'Revisar pagos', ['directora']],
+  ['contar', '💵 Contar plata', ['directora']],
   ['carnets', 'Carnets', ['directora']],
   ['familias', 'Familias', ['directora', 'secretaria']],
   ['nueva', '+ Inscribir', ['directora', 'secretaria']],
@@ -515,24 +516,189 @@ VIEWS.inicio = function () {
 // ---------------------------------------------------------------- familias
 var FAM_FILTER = '', FAM_Q = '';
 VIEWS.familias = function () {
-  V('<div class="card"><input id="fq" placeholder="Buscar por apellido, nombre, chico, teléfono o email" value="' + esc(FAM_Q) + '" oninput="famSearchSoon()">' +
+  V('<div class="card"><input id="fq" placeholder="Escribí el apellido (con 2 letras alcanza), nombre, chico o teléfono" value="' + esc(FAM_Q) + '" oninput="famFilter()" onkeydown="if(event.key===\'Enter\'){famOpenFirst();event.preventDefault();}" autocomplete="off" autocapitalize="off" spellcheck="false">' +
     '<div class="chips">' + [['', 'Todas'], ['inscriptas', 'Inscriptas'], ['deben', 'Deben'], ['pagaron', 'Pagaron']].map(function (c) {
       return '<button class="' + (FAM_FILTER === c[0] ? 'on' : '') + '" onclick="FAM_FILTER=\'' + c[0] + '\';VIEWS.familias()">' + c[1] + '</button>';
     }).join('') + '</div><div id="flist"><div class="center"><span class="spin dark"></span></div></div></div>');
   famSearch();
+  setTimeout(function () { var i = $('#fq'); if (i && !('ontouchstart' in window)) i.focus(); }, 50);
 };
-var famT = null;
-function famSearchSoon() { clearTimeout(famT); famT = setTimeout(famSearch, 300); }
+var FAM_ALL = [], famT = null;
+function famSearchSoon() { famFilter(); }
+/** Trae todas las familias (del filtro elegido) una vez; después filtra en el celular mientras escribís. */
 function famSearch() {
-  FAM_Q = v('fq');
-  call('searchFamilies', { q: FAM_Q, filtro: FAM_FILTER }).then(function (list) {
-    var el = $('#flist'); if (!el) return;
-    if (!list.length) { el.innerHTML = '<p class="muted">No hay resultados. <a href="#" onclick="show(\'nueva\');return false">Inscribir familia nueva</a></p>'; return; }
-    el.innerHTML = '<div class="small muted">' + list.length + ' familias</div>' + list.map(function (f) {
-      return '<div class="li" onclick="openFamily(\'' + f.id + '\')"><div><b>' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama || f.nombrePapa || '') + '</span>' +
-        '<div class="small muted">' + esc(f.chicos || 'sin chicos') + '</div></div><div>' + (f.staff ? '<span class="pill pri">staff</span> ' : '') + (f.inscriptos ? saldoPill(f.saldo) + (f.carnet ? '<div style="text-align:right;margin-top:3px"><span class="pill ok">🎟️ Carnet enviado' + (f.carnet === 'algunos' ? ' (algunos)' : '') + '</span></div>' : '') + '<div class="tiny muted" style="text-align:right">' + f.inscriptos + ' inscr.</div>' : '<span class="pill">No inscripta</span>') + '</div></div>';
-    }).join('');
+  FAM_Q = v('fq') || FAM_Q;
+  call('searchFamilies', { q: '', filtro: FAM_FILTER }).then(function (list) {
+    FAM_ALL = list.map(function (f) {
+      f._ap = fzNorm(f.apellido); f._apW = f._ap.split(' ').filter(String);
+      f._all = fzNorm([f.apellido, f.nombreMama, f.nombrePapa, f.chicos, f.email].join(' '));
+      f._words = f._all.split(' ').filter(String);
+      f._tel = String(f.celMama || '').replace(/\D/g, '') + ' ' + String(f.celPapa || '').replace(/\D/g, '');
+      return f;
+    });
+    famFilter();
   }).catch(fail);
+}
+/** Normaliza para comparar sin importar tildes, mayúsculas ni letras que suenan igual (Blumenfeld = Blumenfeldt = Bloomenfeld). */
+function fzNorm(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9@. ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function fzSound(w) {
+  return w.replace(/ph/g, 'f').replace(/sch|sh/g, 's').replace(/ch|kh/g, 'j').replace(/oo|ou/g, 'u').replace(/ee/g, 'i').replace(/w/g, 'v').replace(/v/g, 'b').replace(/[yi]/g, 'i').replace(/[zsx]/g, 's').replace(/ck|[kq]|c(?=[aou])/g, 'k').replace(/c(?=[ei])/g, 's').replace(/dt$|t$/g, 'd').replace(/h/g, '').replace(/(.)\1+/g, '$1');
+}
+function fzDist(a, b, max) {   // distancia de edición, cortando si pasa de max
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  var prev = [], cur, i, j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    cur = [i]; var best = i;
+    for (j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < best) best = cur[j]; }
+    if (best > max) return max + 1; prev = cur;
+  }
+  return prev[b.length];
+}
+/** Puntaje de cuánto se parece la familia a lo escrito (0 = no aparece). */
+function fzScore(f, q) {
+  var qd = q.replace(/\D/g, '');
+  if (qd.length >= 4 && f._tel.indexOf(qd) !== -1) return 90;
+  var terms = q.split(' ').filter(String), total = 0;
+  for (var t = 0; t < terms.length; t++) {
+    var w = terms[t], ws = fzSound(w), best = 0;
+    f._apW.forEach(function (a) {
+      if (a.indexOf(w) === 0) best = Math.max(best, 100);
+      else if (a.indexOf(w) !== -1) best = Math.max(best, 70);
+      else if (fzSound(a).indexOf(ws) === 0 && ws.length >= 2) best = Math.max(best, 85);
+      else if (w.length >= 4) {
+        var pre = a.slice(0, Math.max(w.length, 4)), d = fzDist(w, pre, w.length >= 7 ? 2 : 1);
+        if (d <= (w.length >= 7 ? 2 : 1)) best = Math.max(best, 75 - d * 10);
+        else if (fzDist(ws, fzSound(a).slice(0, ws.length + 1), 1) <= 1) best = Math.max(best, 55);
+      }
+    });
+    if (best < 60) f._words.forEach(function (a) {
+      if (a.indexOf(w) === 0) best = Math.max(best, 60);
+      else if (w.length >= 3 && a.indexOf(w) !== -1) best = Math.max(best, 40);
+      else if (w.length >= 4 && fzDist(ws, fzSound(a).slice(0, ws.length), 1) <= 1) best = Math.max(best, 35);
+    });
+    if (!best) return 0;
+    total += best;
+  }
+  return total / terms.length;
+}
+function famFilter() {
+  var el = $('#flist'); if (!el) return;
+  FAM_Q = v('fq');
+  var q = fzNorm(FAM_Q), list;
+  if (!q) list = FAM_ALL.slice();
+  else list = FAM_ALL.map(function (f) { return { f: f, s: fzScore(f, q) }; }).filter(function (x) { return x.s > 0; })
+    .sort(function (a, b) { return b.s - a.s || String(a.f.apellido).localeCompare(String(b.f.apellido)); }).map(function (x) { return x.f; });
+  if (!list.length) { el.innerHTML = '<p class="muted">No encontré "' + esc(FAM_Q) + '". Probá con menos letras o con el nombre de la mamá o del chico. <a href="#" onclick="show(\'nueva\');return false">Inscribir familia nueva</a></p>'; return; }
+  el.innerHTML = '<div class="small muted">' + list.length + ' familia' + (list.length === 1 ? '' : 's') + (q && list.length > 1 ? ' · la más parecida primero (Enter la abre)' : q ? ' · Enter la abre' : '') + '</div>' + list.slice(0, 150).map(function (f, i) {
+    return '<div class="li"' + (q && i === 0 ? ' style="background:#eef7f5;border-radius:10px"' : '') + ' onclick="openFamily(\'' + f.id + '\')"><div><b>' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama || f.nombrePapa || '') + '</span>' +
+      '<div class="small muted">' + esc(f.chicos || 'sin chicos') + '</div></div><div>' + (f.staff ? '<span class="pill pri">staff</span> ' : '') + (f.inscriptos ? saldoPill(f.saldo) + (f.carnet ? '<div style="text-align:right;margin-top:3px"><span class="pill ok">🎟️ Carnet enviado' + (f.carnet === 'algunos' ? ' (algunos)' : '') + '</span></div>' : '') + '<div class="tiny muted" style="text-align:right">' + f.inscriptos + ' inscr.</div>' : '<span class="pill">No inscripta</span>') + '</div></div>';
+  }).join('');
+}
+function famOpenFirst() { var f = $('#flist .li'); if (f) f.click(); }
+
+/* ---------- Contar plata: con el sobre en la mano ---------- */
+var CNT_ALL = [], CNT = null;
+VIEWS.contar = function () {
+  V('<div class="card"><h2>💵 Contar plata</h2><p class="small muted">Escribí el apellido del sobre (con 2 letras alcanza, no importa si está mal escrito) y elegí la familia.</p>' +
+    '<input id="cq" placeholder="Ej: blu, bierman, numerosky…" oninput="cntFilter()" onkeydown="if(event.key===\'Enter\'){var x=$(\'#cres .li\');if(x)x.click();event.preventDefault();}" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:20px">' +
+    '<div id="cres" class="list"></div></div><div id="csheet"></div>');
+  call('searchFamilies', { q: '', filtro: '' }).then(function (list) {
+    CNT_ALL = list.map(function (f) {
+      f._ap = fzNorm(f.apellido); f._apW = f._ap.split(' ').filter(String);
+      f._all = fzNorm([f.apellido, f.nombreMama, f.nombrePapa, f.chicos].join(' ')); f._words = f._all.split(' ').filter(String);
+      f._tel = String(f.celMama || '').replace(/\D/g, '') + ' ' + String(f.celPapa || '').replace(/\D/g, '');
+      return f;
+    });
+    cntFilter();
+  }).catch(fail);
+  setTimeout(function () { var i = $('#cq'); if (i && !('ontouchstart' in window)) i.focus(); }, 50);
+};
+function cntFilter() {
+  var el = $('#cres'); if (!el) return;
+  var q = fzNorm(v('cq'));
+  if (!q) { el.innerHTML = ''; return; }
+  var list = CNT_ALL.map(function (f) { return { f: f, s: fzScore(f, q) }; }).filter(function (x) { return x.s > 0; })
+    .sort(function (a, b) { return b.s - a.s || String(a.f.apellido).localeCompare(String(b.f.apellido)); }).slice(0, 8).map(function (x) { return x.f; });
+  el.innerHTML = list.length ? list.map(function (f, i) {
+    return '<div class="li"' + (i === 0 ? ' style="background:#eef7f5;border-radius:10px"' : '') + ' onclick="cntOpen(\'' + f.id + '\')"><div><b>' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama || f.nombrePapa || '') + '</span><div class="small muted">' + esc(f.chicos || '') + '</div></div><div>' + (f.inscriptos ? saldoPill(f.saldo) : '<span class="pill">No inscripta</span>') + '</div></div>';
+  }).join('') : '<p class="muted small">No encontré esa familia. Probá con menos letras o con el nombre de la mamá.</p>';
+}
+function cntOpen(id) {
+  $('#cres').innerHTML = '';
+  $('#csheet').innerHTML = '<div class="card center"><span class="spin dark"></span></div>';
+  call('countSheet', { id: id }).then(function (d) { CNT = d; renderCnt(); var c = $('#csheet'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }).catch(fail);
+}
+function renderCnt() {
+  var d = CNT, el = $('#csheet'); if (!el) return;
+  var row = function (l, v, st) { return '<div class="tot"' + (st ? ' style="' + st + '"' : '') + '><div>' + l + '</div><div>' + v + '</div></div>'; };
+  var h = '<div class="card"><div class="kid-h"><div><b style="font-size:22px">' + esc(d.familia.apellido) + '</b> <span class="muted">' + esc(d.familia.nombreMama || d.familia.nombrePapa) + '</span>' +
+    (d.familia.staff ? ' <span class="pill pri">Staff · no paga</span>' : '') + '</div><button class="btn ghost sm" onclick="openFamily(\'' + d.familia.id + '\')">Abrir ficha</button></div>';
+  // chicos
+  h += '<h3 style="margin-top:12px">👧 Chicos</h3>' + (d.chicos.length ? d.chicos.map(function (k) {
+    return '<div class="kid" style="margin-top:8px"><div class="kid-h"><div><b style="font-size:17px">' + esc(k.nombre) + '</b> <span class="pill pri">' + esc(k.categoria) + '</span> <span class="small muted">' + esc(k.sala) + '</span></div><div class="price" style="font-size:20px">' + money(k.precio) + '</div></div>' +
+      '<div class="small" style="margin-top:4px"><b style="color:' + (k.pct ? 'var(--ok)' : 'var(--muted)') + '">' + esc(k.etiqueta) + '</b>' + (k.pct ? ' <span class="muted">(lista ' + money(k.precioLista) + ')</span>' : '') + '</div>' +
+      '<div class="tiny muted">Sem ' + k.semanas.join(', ') + ' · ' + esc(k.modalidad) + (k.inscripto ? ' · se inscribió el ' + fdate(k.inscripto) : '') + '</div></div>';
+  }).join('') : '<p class="muted">Sin chicos inscriptos.</p>');
+  var a = d.ajustes;
+  h += '<div style="margin-top:10px">' +
+    (a.materiales ? row('Materiales', '+' + money(a.materiales)) : '') + (a.beca ? row('Beca', '−' + money(a.beca), 'color:var(--ok)') : '') +
+    (a.regalo ? row('Regalo por pagar a tiempo', '−' + money(a.regalo), 'color:var(--ok)') : '') + (a.staffDesc ? row('Staff', '−' + money(a.staffDesc), 'color:var(--ok)') : '') +
+    row('<b style="font-size:18px">Tiene que pagar</b>', '<b style="font-size:20px">' + money(d.total) + '</b>', 'border-top:2px solid var(--ink)') + '</div>';
+  // pagos
+  h += '<h3 style="margin-top:14px">💰 Pagos</h3>' + (d.pagos.length ? d.pagos.map(function (p) {
+    return '<div class="li" style="cursor:default"><div><b>' + fdate(p.fecha) + '</b> · ' + esc(p.metodo) + (p.cuenta ? ' · ' + esc(p.cuenta) : '') +
+      (p.usd ? '<div class="small"><b>USD ' + p.usd.toLocaleString('es-AR') + '</b> × ' + money(p.tipoCambio) + ' (dólar de ese día)</div>' : '') +
+      '<div class="tiny muted">' + (p.estado === 'Pendiente' ? '⏳ comprobante sin confirmar · ' : '') + (p.revisado ? '✓ revisado por ' + esc(p.revisadoPor) : 'sin revisar') + (p.registradoPor ? ' · cargó ' + esc(p.registradoPor) : '') + '</div></div>' +
+      '<div style="text-align:right"><div class="price">' + money(p.monto) + '</div>' + (p.comprobante ? '<button class="btn ghost sm" onclick="viewFile(\'' + p.comprobante + '\')">📎</button>' : '') + '</div></div>';
+  }).join('') : '<p class="muted">Todavía no hay pagos cargados.</p>') +
+    row('Pagado', money(d.pagado)) + (d.porConfirmar ? row('⏳ Sin confirmar', money(d.porConfirmar), 'color:var(--warn)') : '') +
+    row('<b>' + (d.saldo > 0 ? 'Falta' : d.saldo < 0 ? 'Pagó de más' : 'Saldo') + '</b>', '<b style="font-size:18px;color:' + (d.saldo > 0 ? 'var(--bad)' : 'var(--ok)') + '">' + (d.saldo === 0 ? '✅ $0' : money(Math.abs(d.saldo))) + '</b>');
+  // contar
+  var hasUsd = d.pagos.some(function (p) { return p.usd; });
+  h += '<div class="card" style="background:#fbfaf6;margin-top:14px"><h3 style="margin:0 0 6px">🧮 Lo que conté</h3><div class="grid2">' +
+    fld('Pesos en el sobre $', 'cArs', '', 'inputmode="decimal" oninput="cntCheck()" placeholder="Ej: 880000"') +
+    fld('Dólares en el sobre USD', 'cUsd', '', 'inputmode="decimal" oninput="cntCheck()" placeholder="' + (hasUsd ? 'Ej: 300' : 'si pagó en dólares') + '"') + '</div>' +
+    '<div class="tiny muted">Dólar de hoy: ' + money(d.dolarHoy) + (d.dolarInfo ? ' · ' + esc(d.dolarInfo) : '') + '</div><div id="cRes" style="margin-top:8px"></div></div>';
+  // acciones
+  h += '<div class="actions" style="margin-top:12px">' +
+    (d.plataOk ? '<span class="pill ok" style="font-size:15px">✅ Plata ya revisada</span>' : '<button class="btn acc" onclick="cntOk(this)">✓ Está todo bien</button>') +
+    (d.carnetEnviado ? '<span class="pill ok" style="font-size:15px">🎟️ Carnet enviado</span>' : '<button class="btn" onclick="cntCarnet(this)">🎟️ Mandar carnet</button>') + '</div></div>';
+  el.innerHTML = h;
+}
+function cntCheck() {
+  var d = CNT, ars = numIn(v('cArs')) || 0, usd = numIn(v('cUsd')) || 0, out = '';
+  var usdP = d.pagos.filter(function (p) { return p.usd; }), rate = usdP.length ? usdP[usdP.length - 1].tipoCambio : d.dolarHoy;
+  var totUsdAsPesos = Math.round(usd * rate);
+  if (usd) out += '<div class="small">USD ' + usd.toLocaleString('es-AR') + ' × ' + money(rate) + (usdP.length ? ' (dólar del día que pagó)' : ' (dólar de hoy)') + ' = <b>' + money(totUsdAsPesos) + '</b>' +
+    (usdP.length && d.dolarHoy && d.dolarHoy !== rate ? ' <span class="muted">· con el dólar de hoy: ' + money(Math.round(usd * d.dolarHoy)) + '</span>' : '') + '</div>';
+  var conto = ars + totUsdAsPesos;
+  if (!ars && !usd) { $('#cRes').innerHTML = ''; return; }
+  var cash = d.pagos.filter(function (p) { return p.estado === 'Confirmado' && (/efectivo/i.test(p.metodo) || p.usd); }).reduce(function (s, p) { return s + p.monto; }, 0);
+  var dif = conto - (cash || d.pagado);
+  out += '<div class="tot" style="margin-top:4px"><div>Contaste</div><div><b>' + money(conto) + '</b></div></div>' +
+    '<div class="tot"><div>Cargado en efectivo' + (cash ? '' : ' (no hay pagos en efectivo; comparo con todo lo pagado)') + '</div><div>' + money(cash || d.pagado) + '</div></div>' +
+    (Math.abs(dif) < 1 ? '<div style="font-size:18px;color:var(--ok);font-weight:700;margin-top:6px">✅ Coincide</div>' :
+      '<div style="font-size:18px;color:var(--bad);font-weight:700;margin-top:6px">⚠️ ' + (dif > 0 ? 'Sobran ' : 'Faltan ') + money(Math.abs(dif)) + '</div>') +
+    (d.saldo > 0 && Math.abs(dif) < 1 ? '<div class="small" style="color:var(--warn)">Ojo: la plata coincide con lo cargado, pero la familia todavía debe ' + money(d.saldo) + '.</div>' : '');
+  $('#cRes').innerHTML = out;
+}
+function cntOk(btn) {
+  busy(btn, call('familyMoneyOk', { id: CNT.familia.id, ok: true })).then(function (r) {
+    toast('💰 Plata revisada ✓' + (r.carnetListo ? ' · ya se puede mandar el carnet' : '')); return call('countSheet', { id: CNT.familia.id });
+  }).then(function (d) { CNT = d; renderCnt(); }).catch(fail);
+}
+function cntCarnet(btn) {
+  var d = CNT, force = false;
+  if (d.saldo > 0 && !d.habilitadoPorPlan) { if (!confirm('Esta familia todavía debe ' + money(d.saldo) + '. ¿Mandar el carnet igual?')) return; force = true; }
+  else if (d.algunCarnet) force = true;
+  busy(btn, call('sendCarnet', { familiaId: d.familia.id, force: force })).then(function (r) {
+    if (!r.enviado && r.revisar && confirm(r.motivo + '.\n¿Ya lo revisaste y querés mandarlo igual?')) return call('sendCarnet', { familiaId: d.familia.id, force: true });
+    return r;
+  }).then(function (r) { toast((r.enviado ? '🎟️ ' : '') + r.motivo, !r.enviado); return call('countSheet', { id: d.familia.id }); })
+    .then(function (x) { CNT = x; renderCnt(); }).catch(fail);
 }
 
 var FAM = null;
@@ -1340,10 +1506,10 @@ var REV = null;
 function payInfo(i) {
   if (!i) return '';
   return '<div class="small" style="margin-top:3px">' + (i.chicos.length ? i.chicos.map(function (k) {
-      return '👧 <b>' + esc(k.nombre) + '</b> ' + esc(k.sala) + ' · sem ' + k.semanas.join(', ') + ' · ' + money(k.precio);
+      return '👧 <b>' + esc(k.nombre) + '</b> ' + esc(k.sala) + ' · sem ' + k.semanas.join(', ') + ' · <b>' + money(k.precio) + '</b>' + (k.pct ? ' <span class="tiny" style="color:var(--ok)">(' + k.pct + '% off' + (/efectivo/.test(k.etiqueta || '') ? ' efectivo' : '') + ')</span>' : '');
     }).join('<br>') : '<span class="muted">Sin chicos inscriptos</span>') +
     '<div class="tiny" style="margin-top:2px">' + (i.staff ? '<span class="pill pri">Staff</span> ' : '') + 'Total ' + money(i.total) + ' · pagado ' + money(i.pagado) + ' · ' +
-    (i.saldo <= 0 ? '<b style="color:var(--ok)">✅ completo</b>' : '<b style="color:var(--bad)">falta ' + money(i.saldo) + '</b>') + '</div></div>';
+    (i.saldo === 0 ? '<b style="color:var(--ok)">✅ completo</b>' : i.saldo < 0 ? '<b style="color:var(--warn)">⚠️ pagó ' + money(-i.saldo) + ' de más (¿vuelto o donación?)</b>' : '<b style="color:var(--bad)">falta ' + money(i.saldo) + '</b>') + '</div></div>';
 }
 function payLine(p) {
   return '<div><b>' + esc(p.familia) + '</b> <span class="price">' + money(p.montoARS) + '</span>' + (p.moneda === 'USD' ? ' <span class="tiny muted">(USD ' + p.montoOriginal + ' × ' + p.tipoCambio + ')</span>' : '') +
