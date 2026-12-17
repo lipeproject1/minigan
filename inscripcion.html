@@ -649,6 +649,14 @@ function submitReg(btn) {
 
 function estadoHtml() {
   var r = S.estado, s = r.saldo || {}, h = stepsBar(4);
+  if (S.subido) h += '<div class="card" style="border:3px solid #2e9e5b;background:#eaf8ef;text-align:center"><div style="font-size:44px;line-height:1">✅</div>' +
+    '<h2 style="margin:6px 0">¡Tu comprobante se subió bien!</h2><p style="font-size:18px;margin:4px 0"><b>' + money(S.subido.monto) + '</b></p>' +
+    '<p class="small">Lo vamos a revisar y te avisamos por mail cuando esté confirmado. También te mandamos un mail ahora diciendo que lo recibimos.<br><b>No hace falta que lo mandes de nuevo.</b></p></div>';
+  var cps = r.comprobantes || [];
+  if (cps.length) h += '<div class="card"><h2>🧾 Tus comprobantes</h2>' + cps.map(function (x) {
+    var st = x.estado === 'Confirmado' ? '<span style="color:#2e9e5b;font-weight:bold">✅ Confirmado</span>' : x.estado === 'Rechazado' ? '<span style="color:#d9534f;font-weight:bold">❌ No se pudo confirmar</span>' : '<span style="color:#c77d00;font-weight:bold">⏳ Recibido, en revisión</span>';
+    return '<div class="tot"><div><b>' + money(x.monto) + '</b><div class="small muted">Subido el ' + esc(x.fecha) + (x.motivo ? ' · ' + esc(x.motivo) : '') + '</div></div><div class="small">' + st + '</div></div>';
+  }).join('') + '</div>';
   var ins = (r.chicos || []).filter(function (k) { return k.inscripcion; });
   var espera = ins.filter(function (k) { return k.inscripcion.espera; }), act = ins.filter(function (k) { return !k.inscripcion.espera; });
   if (espera.length) h += '<div class="card" style="border:2px solid #d9534f;background:#fdeeee"><h2>⏳ Lista de espera</h2><p class="small">' +
@@ -733,7 +741,7 @@ function upload(btn) {
   if (!f) { $('#er').textContent = 'Elegí la foto o PDF del comprobante.'; return; }
   busy(btn, readFile(f).then(function (file) {
     return server('pub', ['uploadReceipt', { token: S.token, monto: m, titular: $('#ut').value, cuentaId: S.estado.cuenta ? S.estado.cuenta.id : '', file: file }]);
-  })).then(function (r) { loadFamily(r); S.justDone = false; render(); toast('¡Comprobante enviado! Lo revisamos y te avisamos por mail.'); })
+  })).then(function (r) { S.subido = { monto: m, hora: new Date() }; loadFamily(r); S.justDone = false; render(); window.scrollTo(0, 0); toast('✅ ¡Comprobante subido!'); })
     .catch(function (e) { $('#er').textContent = e.message; });
 }
 </script>
