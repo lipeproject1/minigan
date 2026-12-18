@@ -490,10 +490,10 @@ function renderCarnets() {
   var box = $('#carnetsBox'); if (!box) return;
   if (!CARNETS.length) { box.innerHTML = ''; return; }
   box.innerHTML = '<div class="card" style="border:2px solid var(--acc,#e0a526)"><h2>🎟️ Carnets para mandar (' + CARNETS.length + ')</h2>' +
-    '<p class="small muted">Estas familias ya pagaron todo (y el pago está revisado), tienen plan de pagos aprobado o son del staff. El carnet sale solo cuando apretás el botón.</p>' +
+    '<p class="small muted">Estas familias ya pagaron todo (y el pago está revisado), tienen plan de pagos aprobado o son del staff. El carnet sale solo cuando apretás el botón. Tocá el nombre para ver la ficha antes de mandarlo.</p>' +
     CARNETS.map(function (c) {
-      return '<div class="tot" style="align-items:center"><div><b>' + esc(c.apellido) + '</b> <span class="small muted">' + esc(c.chicos) + (c.staff ? ' · staff' : '') + (c.plan ? ' · plan de pagos' : '') + '</span>' +
-        '<div class="tiny muted">' + esc(c.email || 'sin email') + '</div></div><button class="btn sm" onclick="sendOneCarnet(this,\'' + c.familiaId + '\')">Mandar</button></div>';
+      return '<div class="tot" style="align-items:center"><div style="cursor:pointer;flex:1" onclick="openFamily(\'' + c.familiaId + '\')" title="Abrir la ficha"><b style="text-decoration:underline;text-decoration-color:#ccc">' + esc(c.apellido) + '</b> <span class="small muted">' + esc(c.chicos) + (c.staff ? ' · staff' : '') + (c.plan ? ' · plan de pagos' : '') + '</span>' +
+        '<div class="tiny muted">' + esc(c.email || 'sin email') + ' · <span style="color:var(--pri)">ver ficha 👪</span></div></div><button class="btn sm" onclick="sendOneCarnet(this,\'' + c.familiaId + '\')">Mandar</button></div>';
     }).join('') +
     (CARNETS.length > 1 ? '<div class="actions"><button class="btn acc" onclick="sendAllCarnets(this)">Mandar los ' + CARNETS.length + ' carnets</button></div>' : '') + '</div>';
 }
