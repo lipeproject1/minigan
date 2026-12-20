@@ -688,6 +688,10 @@ function estadoHtml() {
       (r.cuenta.titular ? '<div class="small muted">Titular: ' + esc(r.cuenta.titular) + '</div>' : '');
     else h += '<p>Comunicate con la oficina para coordinar el pago.</p>';
     if (r.instrucciones) h += '<p class="small">' + esc(r.instrucciones) + '</p>';
+    h += '<div class="card" style="background:#eef4ff;border:2px solid #3f6fd1;margin:14px 0;padding:12px;text-align:center"><b>💳 ¿Querés pagar con tarjeta de crédito?</b>' +
+      '<p class="small" style="margin:6px 0">Escaneá este QR con Mercado Pago y elegí pagar con tarjeta (también en cuotas). Después subí el comprobante acá abajo.</p>' +
+      '<img src="https://miniganisroel.com.ar/fotos/qr-donar.png" alt="QR de Mercado Pago" style="width:200px;max-width:70%;border-radius:12px;background:#fff">' +
+      '<div class="actions" style="justify-content:center"><a class="btn sec" href="https://mpago.la/pos/1420282385" target="_blank" rel="noopener">💳 Pagar con tarjeta desde el celular</a></div></div>';
     h += '<div class="card" style="background:#fbfaf6;margin:14px 0;padding:12px"><b>💵 ¿Preferís pagar en efectivo?</b>' +
       (r.pagaEfectivo ? '<p class="small" style="margin:6px 0">✅ Ya nos avisaste que pagás en efectivo. ' + esc(r.pagoEfectivoTexto || 'Acercate a la oficina para pagar.') + ' Cuando pagues, se completa la inscripción y te mandamos el carnet.</p>' +
         '<button class="btn ghost sm" onclick="cashIntent(this,true)">Mejor voy a transferir</button>'
