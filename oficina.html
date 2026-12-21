@@ -523,6 +523,9 @@ VIEWS.inicio = function () {
     }
     if (USER.rol === 'secretaria' && d.consultasAbiertas) h += '<div class="banner warn">❓ Baila te dejó ' + d.consultasAbiertas + (d.consultasAbiertas === 1 ? ' consulta' : ' consultas') + ' sobre pagos. <a href="#" onclick="checkQuestions();return false">Responder</a></div>';
     if (USER.rol === 'directora' && (d.porRevisar || d.respuestasNuevas)) h += '<div class="banner info">🔎 ' + (d.porRevisar ? d.porRevisar + ' pagos para revisar' : '') + (d.porRevisar && d.respuestasNuevas ? ' · ' : '') + (d.respuestasNuevas ? d.respuestasNuevas + ' respuestas de la secretaria' : '') + ' → <a href="#" onclick="show(\'revisar\');return false">Revisar pagos</a></div>';
+    if (d.dolar && d.dolar.compra) h += '<div class="card" style="display:flex;align-items:center;gap:14px;padding:12px 16px"><div style="font-size:30px">💵</div><div style="flex:1">' +
+      '<div class="small muted">Dólar blue hoy</div><div style="font-size:20px"><b>Compra ' + money(d.dolar.compra) + '</b>' + (d.dolar.venta ? ' <span class="muted">· Venta ' + money(d.dolar.venta) + '</span>' : '') + '</div>' +
+      '<div class="tiny muted">' + (d.dolar.cuando ? 'Actualizado ' + esc(d.dolar.cuando) + ' · ' : '') + 'dolarhoy.com · la app toma los dólares a ' + money(d.dolar.usado) + '</div></div></div>';
     h += '<div class="actions"><button class="btn acc" onclick="show(\'nueva\')">+ Inscribir familia</button><button class="btn sec" onclick="show(\'familias\')">Buscar familia / cobrar</button>' +
       (d.porConfirmar ? '<button class="btn" onclick="show(\'pagos\')">' + d.porConfirmar + ' comprobantes por confirmar</button>' : '') + '</div>' +
       '<div id="rinsBox"></div><div id="carnetsBox"></div>';
