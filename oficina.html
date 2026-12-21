@@ -893,7 +893,7 @@ function renderFamily() {
     '<div class="actions"><button class="btn sec sm" onclick="savePlan(this)">Guardar plan</button></div></div>';
 
   if (d.ebQuitado) h += '<div class="sect">⏰ Early bird</div><div class="card" style="margin-top:4px"><p class="small">Se le quitó el early bird (' + esc(d.ebQuitado) + '). Ahora paga el precio normal.</p>' +
-    (can('directora') ? '<div class="actions"><button class="btn sec sm" onclick="ebDecide(this,\'' + f.id + '\',true)">↩ Devolverle el early bird</button></div>' : '') + '</div>';
+    (can('directora,secretaria') ? '<div class="actions"><button class="btn sec sm" onclick="ebDecide(this,\'' + f.id + '\',true)">↩ Devolverle el early bird</button></div>' : '') + '</div>';
   if (s.chicos && !s.staff && can('directora,secretaria') && (!d.ebVencido || s.descEfectivo)) {
     var dOn = !!s.descEfectivo;
     h += '<div class="sect">⏰ Early bird</div><div class="card" style="margin-top:4px">' +
