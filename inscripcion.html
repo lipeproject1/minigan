@@ -502,12 +502,15 @@ function cupoLleno(k, sk) {
   var c = sk && (S.cfg.cupos || {})[sk.categoria];
   if (!c || !c.lleno) return false;
   var ya = k.inscripcion && !k.inscripcion.espera && (S.cfg.salas || []).some(function (s) { return s.sala === k.inscripcion.sala && s.categoria === sk.categoria; });
+  // el mes completo siempre tiene lugar: la lista de espera es solo para semanas sueltas
+  var total = (sk.semanas && sk.semanas.length) || 4;
+  if (k.semanas && k.semanas.length >= total) return false;
   return !ya;
 }
 function cupoBanner(k, sk) {
   if (!cupoLleno(k, sk)) return '';
-  return '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid #d9534f;background:#fdeeee"><b>⏳ Ya se llenó el cupo de ' + esc(sk.categoria) + '</b>' +
-    '<div class="small" style="margin-top:4px">Podés anotar a ' + esc(k.nombre || 'tu hijo/a') + ' igual: <b>queda en lista de espera</b> y te avisamos si se libera un lugar. Mientras esté en lista de espera no hay que pagar.</div></div>';
+  return '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid #d9534f;background:#fdeeee"><b>⏳ Ya se llenó el cupo de ' + esc(sk.categoria) + ' por semana</b>' +
+    '<div class="small" style="margin-top:4px"><b>Para el mes completo sí hay lugar:</b> elegí todas las semanas. Si querés anotar a ' + esc(k.nombre || 'tu hijo/a') + ' solo algunas semanas, <b>queda en lista de espera</b> y te avisamos si se libera un lugar. Mientras esté en lista de espera no hay que pagar.</div></div>';
 }
 function kidPrice(k) {
   var s0 = salaFor(S.cfg, k.grado, k.sexo);
