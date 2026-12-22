@@ -509,8 +509,8 @@ function cupoLleno(k, sk) {
 }
 function cupoBanner(k, sk) {
   if (!cupoLleno(k, sk)) return '';
-  return '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid #d9534f;background:#fdeeee"><b>⏳ Ya se llenó el cupo de ' + esc(sk.categoria) + ' por semana</b>' +
-    '<div class="small" style="margin-top:4px"><b>Para el mes completo sí hay lugar:</b> elegí todas las semanas. Si querés anotar a ' + esc(k.nombre || 'tu hijo/a') + ' solo algunas semanas, <b>queda en lista de espera</b> y te avisamos si se libera un lugar. Mientras esté en lista de espera no hay que pagar.</div></div>';
+  return '<div class="card" style="padding:12px;margin:0 0 8px;border:2px solid #d9534f;background:#fdeeee"><b>⏳ ' + esc(sk.categoria) + ' por semana: hay que esperar hasta el ' + esc(S.cfg.esperaHasta || 'lunes 28/12') + '</b>' +
+    '<div class="small" style="margin-top:4px">Para anotar a ' + esc(k.nombre || 'tu hijo/a') + ' solo algunas semanas, hay que esperar hasta el <b>' + esc(S.cfg.esperaHasta || 'lunes 28/12') + '</b> a ver si hay lugar. Podés anotarlo/a igual: queda en lista de espera y te avisamos. Mientras tanto no hay que pagar.<br><b>Para el mes completo sí hay lugar:</b> elegí todas las semanas.</div></div>';
 }
 function kidPrice(k) {
   var s0 = salaFor(S.cfg, k.grado, k.sexo);
@@ -664,7 +664,7 @@ function estadoHtml() {
   var espera = ins.filter(function (k) { return k.inscripcion.espera; }), act = ins.filter(function (k) { return !k.inscripcion.espera; });
   if (espera.length) h += '<div class="card" style="border:2px solid #d9534f;background:#fdeeee"><h2>⏳ Lista de espera</h2><p class="small">' +
     espera.map(function (k) { return '<b>' + esc(k.nombre) + '</b> (' + esc(k.inscripcion.sala) + ')'; }).join(', ') +
-    (espera.length > 1 ? ' quedaron' : ' quedó') + ' en lista de espera porque ya se llenó el cupo. Te vamos a avisar si se libera un lugar. Por ahora no hay que pagar por ' + (espera.length > 1 ? 'ellos' : 'este chico') + '.</p></div>';
+    (espera.length > 1 ? ' quedaron' : ' quedó') + ' en lista de espera: para anotarse por semana hay que esperar hasta el ' + esc(S.cfg.esperaHasta || 'lunes 28/12') + ' a ver si hay lugar. Te vamos a avisar. Por ahora no hay que pagar por ' + (espera.length > 1 ? 'ellos' : 'este chico') + '.</p></div>';
   if (act.length) h += estadoPasos(r, s, act);
   h += '<div class="card"><h2>Familia ' + esc(r.familia.apellido) + '</h2>';
   ins.forEach(function (k) {
