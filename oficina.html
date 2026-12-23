@@ -908,6 +908,7 @@ function renderFamily() {
     '<div class="tot big"><div>Saldo</div><div style="color:' + (s.saldo > 0 ? 'var(--bad)' : 'var(--ok)') + '">' + money(s.saldo) + '</div></div>' +
     (d.cuentaSugerida && s.saldo > 0 ? '<div class="small muted">Cuenta asignada para transferir: <b>' + esc(d.cuentaSugerida) + '</b></div>' : '') +
     '<div class="actions"><button class="btn acc" onclick="payForm()">💵 Cargar pago</button>' +
+    (can('directora') && s.pagado > 0 ? '<button class="btn ghost" onclick="refundForm()">↩ Registrar devolución</button>' : '') +
     (can('directora') ? '<button class="btn sec" onclick="sendCarnet()">🎟️ ' + (d.chicos.some(function (k) { return k.inscripcion && k.inscripcion.carnetEnviado; }) ? 'Reenviar carnet' : 'Mandar carnet') + '</button>' : '') +
     (can('directora') && d.chicos.filter(function (k) { return k.inscripcion && k.inscripcion.estado !== 'Espera'; }).length > 1 ? '<button class="btn ghost" onclick="carnetPickFam()">🎟️ Elegir a qué chicos</button>' : '') + '</div><div id="payform"></div></div>';
 
@@ -1173,6 +1174,23 @@ function sendCarnet() {
   }).catch(fail);
 }
 var PL_ROWS = [];
+// ↩ devolución: se le devolvió plata a la familia (ej: sacó a un chico de la colonia)
+function refundForm() {
+  var kids = FAM.chicos.filter(function (k) { return k.inscripcion && k.inscripcion.estado !== 'Baja'; });
+  $('#payform').innerHTML = '<div class="card" style="border:2px solid var(--bad);margin-top:10px"><h3 style="margin:0 0 6px">↩ Registrar devolución</h3>' +
+    fld('Monto devuelto $', 'rfM', '', 'inputmode="numeric"') +
+    '<label class="lbl">Cómo se devolvió</label><select id="rfMet"><option value="Efectivo">Efectivo (sale de la plata de la directora)</option><option value="Transferencia">Transferencia</option></select>' +
+    fld('Por qué', 'rfN', '', 'placeholder="Ej: sacó a la hija de la colonia"') +
+    (kids.length ? '<label class="lbl">¿Se da de baja algún chico?</label>' + kids.map(function (k) {
+      return '<label class="chk"><input type="checkbox" class="rfK" value="' + esc(k.inscripcion.id) + '"><span>' + esc(k.nombre) + ' · ' + esc(k.inscripcion.sala) + ' (' + money(k.inscripcion.precioFinal) + ')</span></label>'; }).join('') : '') +
+    '<div class="actions"><button class="btn" style="background:var(--bad)" onclick="refundSave(this)">Guardar devolución</button><button class="btn ghost" onclick="$(\'#payform\').innerHTML=\'\'">Cancelar</button></div></div>';
+}
+function refundSave(btn) {
+  var m = numIn(v('rfM')); if (!(m > 0)) { toast('Poné cuánto se devolvió', true); return; }
+  var bajas = [].slice.call(document.querySelectorAll('.rfK:checked')).map(function (i) { return i.value; });
+  if (!confirm('¿Registrar devolución de ' + money(m) + (bajas.length ? ' y dar de baja ' + bajas.length + (bajas.length === 1 ? ' chico' : ' chicos') : '') + '?')) return;
+  busy(btn, call('registerRefund', { familiaId: FAM.familia.id, monto: m, metodo: v('rfMet'), nota: v('rfN'), bajas: bajas })).then(function (d) { famRefresh(d); toast('↩ Devolución registrada'); }).catch(fail);
+}
 function delPlan(btn) {
   if (!confirm('¿Borrar el plan de pago de esta familia?')) return;
   busy(btn, call('deletePlan', { familiaId: FAM.familia.id })).then(function (d) { famRefresh(d); toast('Plan borrado'); }).catch(fail);
