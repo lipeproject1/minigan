@@ -926,6 +926,7 @@ function renderFamily() {
       (ins && ins.estado === 'Espera' && can('directora,secretaria') ? '<button class="btn sm" onclick="setEnroll(\'' + ins.id + '\',\'Inscripto\')">✓ Darle el lugar</button>' : '') +
       (ins ? '<button class="btn ghost sm" onclick="setEnroll(\'' + ins.id + '\',\'Baja\')">Dar de baja</button>' : '') +
       (ins && can('directora') ? '<button class="btn ghost sm" onclick="changePrice(\'' + ins.id + '\',' + Number(ins.precioFinal) + ')">Cambiar precio</button>' : '') +
+      (ins && can('directora') && String(ins.earlyBird).toUpperCase() !== 'SI' ? '<button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',false)">⏰ Dar early bird (15%)</button><button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',true)">⏰ Early bird efectivo (20%)</button>' : '') +
       (!ins && k.baja ? '<button class="btn ghost sm" onclick="setEnroll(\'' + k.baja.id + '\',\'Inscripto\')">Reactivar</button>' : '') +
       '</div><div id="ef' + i + '"></div></div>';
   });
@@ -1042,6 +1043,10 @@ function setEnroll(id, estado) {
   var esp = FAM && FAM.chicos.some(function (k) { return k.inscripcion && k.inscripcion.id === id && k.inscripcion.estado === 'Espera'; });
   if (esp && estado === 'Inscripto' && !confirm('¿Sacarlo de la lista de espera y darle el lugar? Desde ahora cuenta en el cupo y se le cobra.')) return;
   call('setEnrollment', { id: id, estado: estado }).then(function (d) { famRefresh(d); toast(estado === 'Baja' ? 'Dado de baja' : 'Reactivado'); }).catch(fail);
+}
+function giveEB(id, efe) {
+  if (!confirm(efe ? '¿Darle el early bird EFECTIVO (20%)? Se le pone el precio early bird y el descuento por efectivo a la familia.' : '¿Darle el early bird (15%)? Su precio pasa al precio early bird.')) return;
+  call('giveEarlyBird', { id: id, efectivo: !!efe }).then(function (d) { famRefresh(d); toast('⏰ Early bird puesto'); }).catch(fail);
 }
 function changePrice(id, cur) {
   var n = prompt('Precio final para este chico:', cur); if (n === null) return;
