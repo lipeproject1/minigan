@@ -908,7 +908,7 @@ function renderFamily() {
     '<div class="tot big"><div>Saldo</div><div style="color:' + (s.saldo > 0 ? 'var(--bad)' : 'var(--ok)') + '">' + money(s.saldo) + '</div></div>' +
     (d.cuentaSugerida && s.saldo > 0 ? '<div class="small muted">Cuenta asignada para transferir: <b>' + esc(d.cuentaSugerida) + '</b></div>' : '') +
     '<div class="actions"><button class="btn acc" onclick="payForm()">💵 Cargar pago</button>' +
-    (can('directora') && s.pagado > 0 ? '<button class="btn ghost" onclick="refundForm()">↩ Registrar devolución</button>' : '') +
+    (can('directora,secretaria') && s.pagado > 0 ? '<button class="btn ghost" onclick="refundForm()">↩ Registrar devolución</button>' : '') +
     (can('directora') ? '<button class="btn sec" onclick="sendCarnet()">🎟️ ' + (d.chicos.some(function (k) { return k.inscripcion && k.inscripcion.carnetEnviado; }) ? 'Reenviar carnet' : 'Mandar carnet') + '</button>' : '') +
     (can('directora') && d.chicos.filter(function (k) { return k.inscripcion && k.inscripcion.estado !== 'Espera'; }).length > 1 ? '<button class="btn ghost" onclick="carnetPickFam()">🎟️ Elegir a qué chicos</button>' : '') + '</div><div id="payform"></div></div>';
 
@@ -1179,7 +1179,7 @@ function refundForm() {
   var kids = FAM.chicos.filter(function (k) { return k.inscripcion && k.inscripcion.estado !== 'Baja'; });
   $('#payform').innerHTML = '<div class="card" style="border:2px solid var(--bad);margin-top:10px"><h3 style="margin:0 0 6px">↩ Registrar devolución</h3>' +
     fld('Monto devuelto $', 'rfM', '', 'inputmode="numeric"') +
-    '<label class="lbl">Cómo se devolvió</label><select id="rfMet"><option value="Efectivo">Efectivo (sale de la plata de la directora)</option><option value="Transferencia">Transferencia</option></select>' +
+    '<label class="lbl">Cómo se devolvió</label><select id="rfMet"><option value="Efectivo">Efectivo</option><option value="Transferencia">Transferencia</option></select>' +
     fld('Por qué', 'rfN', '', 'placeholder="Ej: sacó a la hija de la colonia"') +
     (kids.length ? '<label class="lbl">¿Se da de baja algún chico?</label>' + kids.map(function (k) {
       return '<label class="chk"><input type="checkbox" class="rfK" value="' + esc(k.inscripcion.id) + '"><span>' + esc(k.nombre) + ' · ' + esc(k.inscripcion.sala) + ' (' + money(k.inscripcion.precioFinal) + ')</span></label>'; }).join('') : '') +
