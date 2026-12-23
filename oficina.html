@@ -553,6 +553,7 @@ VIEWS.inicio = function () {
         '<div class="stat" style="cursor:pointer" onclick="show(\'pagos\')"><b>USD ' + Number(f.usd || 0).toLocaleString('es-AR') + '</b><span>💵 dólares recibidos' + (f.usdArs ? ' (≈ ' + money(f.usdArs) + ')' : '') + '</span></div></div>' +
         (d.gastosPorRevisar ? '<div class="banner warn" style="margin-bottom:0">' + d.gastosPorRevisar + ' gastos para revisar → <a href="#" onclick="show(\'gastos\');return false">ver</a></div>' : '') + '</div>' +
         '<div id="ebBox"></div>' +
+        (d.caja ? cajaHtml(d.caja) : '') +
         ((d.ebQuitados || []).length ? '<div class="card en"><h2>⏰ Pasaron a precio normal</h2><p class="small muted">No terminaron de pagar a tiempo y la app les quitó el early bird (no se tocaron becas, planes de pago ni precios especiales). Si a alguna familia se lo querés dejar, tocá ↩.</p>' +
           '<details><summary class="small">Ver las ' + d.ebQuitados.length + '</summary>' + d.ebQuitados.map(function (x) {
             return '<div class="li"><div style="flex:1;cursor:pointer" onclick="openFamily(\'' + x.id + '\')"><b>' + esc(x.apellido) + '</b><div class="tiny muted">Total ahora ' + money(x.total) + ' · pagó ' + money(x.pagado) + '</div></div>' +
@@ -1772,6 +1773,24 @@ function payLine(p) {
 var CHK = null, CHK_Q = '', CHK_ALL = false;
 VIEWS.revisados = function () { call('checkedPayments', { todos: CHK_ALL }).then(function (d) { CHK = d; renderChk(); }).catch(fail); };
 // recordatorio early bird (Inicio, directora)
+// 💵 plata en mano de la directora: arranca de un total contado y suma/resta lo que entra y sale después
+function cajaHtml(c) {
+  var mov = c.movs || [];
+  return '<div class="card en"><h2>💵 Plata en mano</h2>' +
+    '<div style="font-size:26px;font-weight:700">' + money(c.ars) + (c.usd ? ' <span style="font-size:20px">+ USD ' + c.usd.toLocaleString('es-AR') + '</span>' : '') + '</div>' +
+    '<div class="small muted">Empezó el ' + esc(c.desde) + ' con ' + money(c.inicioArs) + (c.inicioUsd ? ' + USD ' + c.inicioUsd.toLocaleString('es-AR') : '') + '. Desde ahí: ' + mov.length + ' movimiento' + (mov.length === 1 ? '' : 's') + '.</div>' +
+    (mov.length ? '<details style="margin-top:6px"><summary class="small">Ver lo que entró y salió</summary>' + mov.map(function (m) {
+      return '<div class="li"><span><span class="tiny muted">' + fdate(m.fecha).substring(0, 5) + '</span> <span class="noen">' + esc(m.txt) + '</span></span><b style="color:' + (m.ars < 0 || m.usd < 0 ? 'var(--bad)' : 'var(--ok)') + '">' +
+        [m.ars ? (m.ars > 0 ? '+' : '−') + money(Math.abs(m.ars)) : '', m.usd ? (m.usd > 0 ? '+' : '−') + 'USD ' + Math.abs(m.usd) : ''].filter(String).join(' ') + '</b></div>';
+    }).join('') + '</details>' : '') +
+    '<div class="tiny muted" style="margin-top:6px">Cuenta: pagos en efectivo y dólares (menos el vuelto), donaciones en efectivo, devoluciones, gastos con "Plata de la colonia", entregas a caja chica, sueldos en efectivo y retiros/depósitos.</div>' +
+    '<div class="actions"><button class="btn ghost sm" onclick="cajaReset()">↺ Empezar de nuevo con lo que tengo</button></div></div>';
+}
+function cajaReset() {
+  var a = prompt('¿Cuántos pesos tenés en mano ahora?', ''); if (a === null) return;
+  var u = prompt('¿Y cuántos dólares?', '0'); if (u === null) return;
+  call('setCashStart', { ars: numIn(a) || 0, usd: numIn(u) || 0 }).then(function () { toast('✓ Listo, empieza de nuevo desde ahora'); show('inicio'); }).catch(fail);
+}
 function loadEB() {
   if (!can('directora') || !$('#ebBox')) return;
   call('earlyBirdReminder').then(function (r) {
