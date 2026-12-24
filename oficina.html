@@ -2036,7 +2036,9 @@ function revDoneHtml(l) {
 }
 var REV_KEEP = {};   // familias que acabás de marcar OK: quedan en su lugar con los botones del carnet
 function revDoneCard(f) {{
-      var kids = f.chicos || [], sin = kids.filter(function (k) { return !k.carnet || k.parcial; });
+      var kids = f.chicos || [], debe = f.saldo > 0, algunoMandado = kids.some(function (k) { return k.carnet; });
+      // si todavía debe y ya se mandó el carnet (sin la última semana), no hay nada que mandar ahora: sale completo cuando termine de pagar
+      var sin = debe && algunoMandado ? [] : kids.filter(function (k) { return !k.carnet || k.parcial; });
       var st = '';
       if (f.efectivo) {
         var esp = money(f.esperaArs) + (f.esperaUsd ? ' + USD ' + f.esperaUsd.toLocaleString('es-AR') : '');
@@ -2050,9 +2052,10 @@ function revDoneCard(f) {{
       }
       if (f.otros) st += '<div class="small">🏦 Transfers: <b>' + money(f.otros) + '</b></div>';
       var debe = f.saldo > 0 ? '<div class="small" style="color:var(--bad)">Still owes ' + money(f.saldo) + (f.plan ? ' (payment plan)' : '') + '</div>' : '<div class="small" style="color:var(--ok)">✅ Paid in full</div>';
-      var car = kids.length ? '<div class="small" style="margin-top:6px">' + (sin.length ? '🎟️ <b>Carnets</b>' : '<b style="color:var(--ok)">🎟️ Carnet already sent</b>') + '</div>' + kids.map(function (k) {
+      var car = kids.length ? '<div class="small" style="margin-top:6px">' + (sin.length ? '🎟️ <b>Carnets</b>' : '<b style="color:var(--ok)">🎟️ Carnet already sent</b>' +
+          (debe && kids.some(function (k) { return k.parcial || !k.carnet; }) ? ' <span class="muted">· the rest goes out when they finish paying (reminder before that week)</span>' : '')) + '</div>' + kids.map(function (k) {
           return '<div class="small" style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 0;border-bottom:1px dashed var(--line)"><div><span class="noen">' + esc(k.nombre) + '</span> · ' + esc(k.sala || '') + ' · <b>' + weeksTxt(k.semanas) + '</b> ' +
-            (k.carnet && !k.parcial ? '✅ sent' : k.parcial ? '⚠️ sent without the last week' : '⏳ not sent') + '</div>' +
+            (k.carnet && !k.parcial ? '✅ sent' : k.parcial ? '⚠️ sent without the last week' : debe && algunoMandado ? '⏳ when they finish paying' : '⏳ not sent') + '</div>' +
             '<button class="btn ghost sm" onclick="carnetSee(this,\'' + k.insId + '\')">📄 ' + (k.carnet ? 'See' : 'Preview') + '</button></div>';
         }).join('') +
         '<div class="actions" style="margin-top:6px">' + (sin.length ? '<button class="btn acc sm" onclick="revCarnet(this,\'' + f.familiaId + '\')">🎟️ Send carnet' + (kids.length > 1 ? 's' : '') + '</button>' : '<button class="btn ghost sm" onclick="revCarnet(this,\'' + f.familiaId + '\',true)">🎟️ Resend carnet</button>') +
@@ -2110,7 +2113,7 @@ function parcHtml(l) {
   return '<div class="card" style="border:2px solid #e3a33b"><h2>🎟️ ' + devT('Carnets sin la última semana', 'Carnets without the last week') + ' (' + l.length + ')</h2>' +
     '<p class="small muted">' + devT('Tienen plan y todavía deben: el carnet de cada chico salió sin su última semana. Cuando terminan de pagar, se les manda el completo. 4 días antes de esa semana llega un mail de aviso.', 'They have a plan and still owe, so each kid\'s carnet went out without that kid\'s last week. When they finish paying, send the full one. 4 days before that week an email reminder arrives.') + '</p>' +
     l.map(function (x) {
-      return '<div class="li" style="cursor:pointer" onclick="openFamily(\'' + x.familiaId + '\')"><div><b class="noen">' + esc(x.apellido) + '</b> <span class="small muted noen">' + esc(x.chicos.map(function (k) { return k.nombre + ' (' + devT('falta sem ', 'missing wk ') + k.semana + ')'; }).join(', ')) + '</span></div>' +
+      return '<div class="li" style="cursor:pointer" onclick="openFamily(\'' + x.familiaId + '\')"><div><b class="noen">' + esc(x.apellido) + '</b> <span class="small muted noen">' + esc(x.chicos.map(function (k) { return k.nombre + ' (' + (k.parcial ? devT('falta sem ', 'missing wk ') : devT('sin carnet, sem ', 'no carnet yet, wk ')) + k.semana + ')'; }).join(', ')) + '</span></div>' +
         '<div>' + (x.saldo > 0 ? '<span class="pill bad">' + devT('Debe', 'Owes') + ' ' + money(x.saldo) + '</span>' : '<span class="pill ok">' + devT('Pagó: mandar completo', 'Paid: send the full one') + '</span>') + '</div></div>';
     }).join('') + '</div>';
 }
