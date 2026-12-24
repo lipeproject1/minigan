@@ -1919,7 +1919,7 @@ function revCardHtml(f) {
     return '<div class="card" id="rf_' + f.familiaId + '"><div class="kid-h"><div><b style="font-size:20px">' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama) + '</span></div>' +
       '<button class="btn ghost sm" title="Abrir ficha" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' +
       (f.chicos.length ? f.chicos.map(function (k) {
-        return '<div class="tot" style="align-items:flex-start"><div><b>' + esc(k.nombre) + '</b> · <span>' + esc(k.sala) + '</span>' +
+        return '<div class="tot" style="align-items:flex-start"><div><b>' + esc(k.nombre) + '</b> · <span>' + esc(k.sala) + '</span> · <b>' + weeksTxt(k.semanas) + '</b>' + (k.carnet ? ' <span class="tiny" style="color:var(--ok)">🎟️ ' + (k.carnetParcial ? 'carnet without last week' : 'carnet sent') + '</span>' : '') +
           '<div class="small" style="color:' + (k.pct ? 'var(--ok)' : 'var(--muted)') + '">' + esc(k.etiqueta) + (k.pct ? ' <span class="muted">(lista ' + money(k.precioLista) + ')</span>' : '') + '</div></div>' +
           '<div class="price">' + money(k.precio) + '</div></div>';
       }).join('') : '<p class="muted small">Sin chicos inscriptos.</p>') +
@@ -2048,7 +2048,11 @@ function revDoneCard(f) {{
       }
       if (f.otros) st += '<div class="small">🏦 Transfers: <b>' + money(f.otros) + '</b></div>';
       var debe = f.saldo > 0 ? '<div class="small" style="color:var(--bad)">Still owes ' + money(f.saldo) + (f.plan ? ' (payment plan)' : '') + '</div>' : '<div class="small" style="color:var(--ok)">✅ Paid in full</div>';
-      var car = kids.length ? '<div class="small" style="margin-top:6px">' + (sin.length ? '🎟️ ' : '<b style="color:var(--ok)">🎟️ Carnet already sent:</b> ') + kids.map(function (k) { return esc(k.nombre) + (k.carnet && !k.parcial ? ' ✅' : k.parcial ? ' (partial)' : ' ⏳'); }).join(' · ') + '</div>' +
+      var car = kids.length ? '<div class="small" style="margin-top:6px">' + (sin.length ? '🎟️ <b>Carnets</b>' : '<b style="color:var(--ok)">🎟️ Carnet already sent</b>') + '</div>' + kids.map(function (k) {
+          return '<div class="small" style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 0;border-bottom:1px dashed var(--line)"><div><span class="noen">' + esc(k.nombre) + '</span> · ' + esc(k.sala || '') + ' · <b>' + weeksTxt(k.semanas) + '</b> ' +
+            (k.carnet && !k.parcial ? '✅ sent' : k.parcial ? '⚠️ sent without the last week' : '⏳ not sent') + '</div>' +
+            '<button class="btn ghost sm" onclick="carnetSee(this,\'' + k.insId + '\')">📄 ' + (k.carnet ? 'See' : 'Preview') + '</button></div>';
+        }).join('') +
         '<div class="actions" style="margin-top:6px">' + (sin.length ? '<button class="btn acc sm" onclick="revCarnet(this,\'' + f.familiaId + '\')">🎟️ Send carnet' + (kids.length > 1 ? 's' : '') + '</button>' : '<button class="btn ghost sm" onclick="revCarnet(this,\'' + f.familiaId + '\',true)">🎟️ Resend carnet</button>') +
         (kids.length > 1 ? '<button class="btn ghost sm" onclick="revCarnetPick(\'' + f.familiaId + '\')">🎟️ Choose which kids</button>' : '') + '</div><div id="rdP_' + f.familiaId + '"></div>' : '';
       return '<div class="kid" id="rd_' + f.familiaId + '" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> <span class="muted small">' + esc(f.nombreMama) + '</span></div>' +
@@ -2136,6 +2140,19 @@ function devDonate(btn, fid, extra) {
   busy(btn, call('extraToDonation', { familiaId: fid, monto: numIn(m) })).then(function (b) { devPut(b); toast('🎁 ' + devT('Queda de donación', 'Kept as donation')); }).catch(fail);
 }
 function devDone(btn, id) { if (!confirm(devT('¿Ya se hizo la transferencia?', 'Was the transfer made?'))) return; busy(btn, call('refundDone', { id: id })).then(function (b) { devPut(b); toast('✓'); }).catch(fail); }
+// 📄 ver el carnet tal como lo recibió la familia (o cómo va a salir, si todavía no se mandó)
+function carnetSee(btn, insId) {
+  var w = null;
+  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif">Cargando carnet…</p>'); } catch (e) { w = null; }
+  busy(btn, call('carnetVer', { inscripcionId: insId })).then(function (d) {
+    var bin = atob(d.data), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));
+    if (w && !w.closed) w.location.href = url;
+    else { var a = document.createElement('a'); a.href = url; a.download = d.nombre; document.body.appendChild(a); a.click(); a.remove(); }
+    if (!d.copia) toast('Así va a salir el carnet (todavía no se mandó)');
+  }).catch(function (e) { if (w) try { w.close(); } catch (x) {} fail(e); });
+}
 function revDone(fid) { return (REV.hechos || []).filter(function (x) { return x.familiaId === fid; })[0]; }
 function revSetCount(btn, fid) {
   var a = $('#rdA_' + fid).value, u = $('#rdU_' + fid).value;
