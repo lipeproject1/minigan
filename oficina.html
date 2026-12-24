@@ -1919,18 +1919,85 @@ function renderReview() {
       (f.acuerdo && !f.plan ? '<div class="small" style="margin:6px 0;padding:6px 10px;background:#fff7e6;border-radius:8px">🤝 <b>Acuerdo:</b> ' + esc(f.acuerdo) + '</div>' : '') +
       row('<b style="font-size:17px">Tiene que pagar</b>', '<b style="font-size:19px">' + money(f.total) + '</b>', 'border-top:2px solid var(--ink)') +
       bpBeca(f.becas, f.total) + bpPlan(f.plan, f.saldo, f.total) + ebPendHtml(f.familiaId, f.ebPend) +
-      (f.pagos || []).map(function (q) {
-        return '<div class="small" style="margin:4px 0;padding:6px 10px;background:#f3faf9;border-radius:8px">💰 ' + fdate(q.fecha) + ' · ' +
-          (q.usd ? '<b>USD ' + q.usd.toLocaleString('es-AR') + '</b> a ' + money(q.tipoCambio) + ' el dólar = ' + money(Math.round(q.usd * q.tipoCambio)) : esc(q.metodo) + (q.cuenta ? ' → ' + esc(q.cuenta) : '')) +
-          (q.vuelto ? '<br>↩️ <b>Vuelto: ' + (q.vueltoMoneda === 'USD' ? 'USD ' + q.vuelto.toLocaleString('es-AR') : money(q.vuelto) + ' en pesos') + '</b>' + vuOrigTxt(q) : '') +
-          ' → <b>' + money(q.montoARS) + '</b>' + (q.comprobante ? ' <a href="#" onclick="viewFile(\'' + q.comprobante + '\');return false">📎</a>' : '') + '</div>';
-      }).join('') +
+      revFicha(f) + revHist(f) + revPend(f) +
       row('Pagó', money(f.pagado) + (dif === 0 ? ' <span style="color:var(--ok)">✅</span>' : dif < 0 ? ' <span style="color:var(--warn)">⚠️ ' + money(-dif) + ' de más</span>' : ' <span style="color:var(--bad)">· falta ' + money(dif) + '</span>')) +
-      revCountBox(f) +
-      '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label></div>';
+      ((f.pagoIds || []).length ? revCountBox(f) +
+      '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label>' : '') + '</div>';
   }).join('');
   V(h);
   if (REV_Q) revFilter();
+  revLoadImgs();
+}
+// ---- ficha, pagos en orden y comprobantes, todo abierto en la tarjeta ----
+var REV_IMG = {};
+function revImg(id) {
+  if (!id) return '';
+  return '<div class="revimg" data-f="' + esc(id) + '" style="margin-top:6px;min-height:40px;background:#fafafa;border:1px dashed var(--line);border-radius:8px;text-align:center;cursor:pointer" onclick="viewFileInline(\'' + esc(id) + '\')"><span class="tiny muted">📎 loading receipt…</span></div>';
+}
+function revLoadImgs() {
+  var els = [].slice.call(document.querySelectorAll('.revimg[data-f]:not([data-ok])'));
+  var next = function () {
+    var el = els.shift(); if (!el) return;
+    var id = el.dataset.f, put = function (f) {
+      [].forEach.call(document.querySelectorAll('.revimg[data-f="' + id + '"]'), function (e) {
+        e.dataset.ok = 1;
+        e.innerHTML = /^image/.test(f.mime) ? '<img src="data:' + f.mime + ';base64,' + f.data + '" style="max-width:100%;max-height:420px;border-radius:8px">' : '<span class="small">📄 ' + esc(f.nombre || 'PDF') + ' · tap to open</span>';
+      });
+      next();
+    };
+    if (el.dataset.ok) { next(); return; }
+    if (REV_IMG[id]) { put(REV_IMG[id]); return; }
+    call('getFile', { id: id }).then(function (f) { REV_IMG[id] = f; put(f); }).catch(function () { el.dataset.ok = 1; el.innerHTML = '<span class="tiny muted">📎 tap to open the receipt</span>'; next(); });
+  };
+  next(); next();
+}
+function revFicha(f) {
+  var x = f.ficha || {}, tel = function (n) { var t = String(n || '').replace(/[^\d+]/g, ''); return t ? ' · <a href="tel:' + t + '">' + esc(n) + '</a>' : ''; };
+  return '<div class="small noen" style="margin:8px 0;padding:8px 10px;background:#fbfaf6;border-radius:10px">' +
+    '<div><b>📋 Ficha</b></div>' +
+    (x.nombreMama ? '<div>Mamá: ' + esc(x.nombreMama) + tel(x.celMama) + '</div>' : '') +
+    (x.nombrePapa ? '<div>Papá: ' + esc(x.nombrePapa) + tel(x.celPapa) + '</div>' : '') +
+    (x.email ? '<div>✉️ ' + esc(x.email) + '</div>' : '') +
+    (x.comunidad ? '<div>Comunidad: ' + esc(x.comunidad) + '</div>' : '') +
+    (x.staff ? '<div>Staff: ' + esc(x.staff) + '</div>' : '') +
+    (x.notas ? '<div>📝 ' + esc(x.notas) + '</div>' : '') + '</div>';
+}
+function revPayTxt(q) {
+  return (q.usd ? '<b>USD ' + q.usd.toLocaleString('es-AR') + '</b> a ' + money(q.tipoCambio) + ' = ' + money(Math.round(q.usd * q.tipoCambio)) : esc(q.metodo) + (q.cuenta ? ' → ' + esc(q.cuenta) : '')) +
+    (q.vuelto ? '<br>↩️ <b>Vuelto: ' + (q.vueltoMoneda === 'USD' ? 'USD ' + q.vuelto.toLocaleString('es-AR') : money(q.vuelto) + ' en pesos') + '</b>' + vuOrigTxt(q) : '') +
+    (q.titular ? '<br><span class="tiny muted noen">A nombre de: ' + esc(q.titular) + '</span>' : '') +
+    (q.nota ? '<br><span class="tiny muted noen">' + esc(q.nota) + '</span>' : '');
+}
+function revHist(f) {
+  var h = f.historial || []; if (!h.length) return '';
+  var nuevos = {}; (f.pagoIds || []).forEach(function (id) { nuevos[id] = 1; });
+  return '<div style="margin-top:8px"><b class="small">💰 Payments, in order</b>' + h.map(function (q, i) {
+    var n = nuevos[q.id];
+    return '<div class="small" style="margin:4px 0;padding:6px 10px;border-radius:8px;' + (n ? 'background:#fff7e6;border:2px solid #e3a33b' : 'background:#f3faf9;opacity:.85') + '">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + (i + 1) + '.</b> ' + fdate(q.fecha) + ' · ' + revPayTxt(q) + '</div><div class="price" style="white-space:nowrap">' + money(q.montoARS) + '</div></div>' +
+      '<div class="tiny" style="margin-top:2px">' + (n ? '⏳ <b>To review</b>' : '✓ checked' + (q.revisadoPor ? ' by ' + esc(q.revisadoPor) : '') + (q.revisadoEl ? ' · ' + fdate(q.revisadoEl) : '')) + ' · entered by ' + esc(q.registradoPor || '') + '</div>' +
+      (n ? revImg(q.comprobante) : (q.comprobante ? ' <a href="#" class="tiny" onclick="viewFileInline(\'' + q.comprobante + '\');return false">📎 receipt</a>' : '')) + '</div>';
+  }).join('') + '</div>';
+}
+function revPend(f) {
+  var l = f.porConfirmar || []; if (!l.length) return '';
+  return '<div style="margin-top:8px;padding:8px 10px;border:2px solid #3f6fd1;border-radius:12px;background:#f4f8ff"><b class="small">📎 Receipts waiting to be confirmed (' + l.length + ')</b>' +
+    '<div class="tiny muted">Not counted as paid yet. Check the account: confirm the ones that arrived, reject the others.</div>' + l.map(function (q) {
+      return '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)"><div class="small" style="display:flex;justify-content:space-between;gap:8px"><div>' + fdate(q.fecha) + ' · ' + revPayTxt(q) + '</div><div class="price">' + money(q.montoARS) + '</div></div>' +
+        revImg(q.comprobante) +
+        '<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="small">$</span><input id="rpm_' + q.id + '" inputmode="numeric" value="' + q.montoARS + '" style="flex:1">' +
+        '<button class="btn sm" style="background:var(--ok)" onclick="revConfirm(this,\'' + q.id + '\',\'' + esc(q.cuentaId) + '\')">✓ Confirm</button>' +
+        '<button class="btn ghost sm" style="color:var(--bad)" onclick="revReject(\'' + q.id + '\')">✗ Reject</button></div></div>';
+    }).join('') + '</div>';
+}
+function revConfirm(btn, id, cta) {
+  busy(btn, call('confirmPayment', { id: id, cuentaId: cta, monto: numIn(v('rpm_' + id)) })).then(function (r) {
+    toast('Confirmado' + (r.saldo > 0 ? ' · falta ' + money(r.saldo) : ' · ¡pago completo!')); carnetToast(r.carnet); VIEWS.revisar();
+  }).catch(fail);
+}
+function revReject(id) {
+  var m = prompt('Motivo del rechazo (ej: no llegó la transferencia):'); if (m === null) return;
+  call('rejectPayment', { id: id, motivo: m }).then(function () { toast('Rechazado'); VIEWS.revisar(); }).catch(fail);
 }
 var REV_T = '';
 // ---- todo en un lugar: contar el sobre al revisar, y mandar el carnet de lo que ya revisaste hoy ----
