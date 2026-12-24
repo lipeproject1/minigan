@@ -1785,8 +1785,29 @@ VIEWS.revisados = function () { call('checkedPayments', { todos: CHK_ALL }).then
 // 💵 plata en mano de la directora: arranca de un total contado y suma/resta lo que entra y sale después
 function cajaHtml(c) {
   var mov = c.movs || [];
+  // por día: lo que entró y lo que salió
+  var dias = {}, orden = [];
+  mov.forEach(function (m) {
+    var k = String(m.fecha || '').slice(0, 10);
+    if (!dias[k]) { dias[k] = { inA: 0, inU: 0, outA: 0, outU: 0 }; orden.push(k); }
+    var x = dias[k];
+    if (m.ars > 0) x.inA += m.ars; else x.outA -= m.ars;
+    if (m.usd > 0) x.inU += m.usd; else x.outU -= m.usd;
+  });
+  orden.sort().reverse();
+  var t = new Date(), hoy = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+  var amt = function (a, u) { return (a || !u ? money(a) : '') + (u ? (a ? ' + ' : '') + 'USD ' + u.toLocaleString('es-AR') : ''); };
+  var dLine = function (k, big) {
+    var x = dias[k] || { inA: 0, inU: 0, outA: 0, outU: 0 };
+    return '<div style="display:flex;gap:10px;flex-wrap:wrap;' + (big ? 'margin:8px 0;font-size:16px' : 'font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)') + '">' +
+      (big ? '<b>Today</b>' : '<span class="muted">' + fdate(k).substring(0, 5) + '</span>') +
+      '<span style="color:var(--ok)">⬇ Came in: <b>' + amt(x.inA, x.inU) + '</b></span>' +
+      '<span style="color:var(--bad)">⬆ Went out: <b>' + amt(x.outA, x.outU) + '</b></span></div>';
+  };
   return '<div class="card en"><h2>💵 Mi plata en mano</h2>' +
     '<div style="font-size:26px;font-weight:700">' + money(c.ars) + (c.usd ? ' <span style="font-size:20px">+ USD ' + c.usd.toLocaleString('es-AR') + '</span>' : '') + '</div>' +
+    dLine(hoy, true) +
+    (orden.filter(function (k) { return k !== hoy; }).length ? '<details><summary class="small">Other days</summary>' + orden.filter(function (k) { return k !== hoy; }).map(function (k) { return dLine(k); }).join('') + '</details>' : '') +
     '<div class="small muted">Empezó el ' + esc(c.desde) + ' con ' + money(c.inicioArs) + (c.inicioUsd ? ' + USD ' + c.inicioUsd.toLocaleString('es-AR') : '') + '. Desde ahí: ' + mov.length + ' movimiento' + (mov.length === 1 ? '' : 's') + '.</div>' +
     (mov.length ? '<details style="margin-top:6px"><summary class="small">Ver lo que entró y salió</summary>' + mov.map(function (m) {
       return '<div class="li"><span><span class="tiny muted">' + fdate(m.fecha).substring(0, 5) + '</span> <span class="noen">' + esc(m.txt) + '</span></span><b style="color:' + (m.ars < 0 || m.usd < 0 ? 'var(--bad)' : 'var(--ok)') + '">' +
