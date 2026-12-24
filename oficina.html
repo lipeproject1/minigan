@@ -2082,12 +2082,13 @@ function revFilter() {
   var pend = {}, done = {};
   (REV.familias || []).forEach(function (f) { pend[f.familiaId] = 1; });
   (REV.hechos || []).forEach(function (f) { done[f.familiaId] = 1; });
-  var list = REV_ALL.map(function (f) { return { f: f, s: fzScore(f, q) + (pend[f.id] ? 0.5 : 0) }; }).filter(function (x) { return x.s > 0.5 || (x.s > 0 && !pend[x.f.id]); })
+  var rev = {}; (REV.porDirectora || []).forEach(function (b) { (b.pagos || []).forEach(function (p) { if (p.familiaId) rev[p.familiaId] = 1; }); });
+  var list = REV_ALL.filter(function (f) { return pend[f.id] || done[f.id] || rev[f.id]; }).map(function (f) { return { f: f, s: fzScore(f, q) + (pend[f.id] ? 0.5 : 0) }; }).filter(function (x) { return x.s > 0.5 || (x.s > 0 && !pend[x.f.id]); })
     .sort(function (a, b) { return b.s - a.s || String(a.f.apellido).localeCompare(String(b.f.apellido)); }).slice(0, 8).map(function (x) { return x.f; });
   el.innerHTML = list.length ? list.map(function (f, i) {
-    var tag = pend[f.id] ? '<span class="pill warn">⏳ to review</span>' : done[f.id] ? '<span class="pill ok">✅ checked</span>' : (f.inscriptos ? saldoPill(f.saldo) : '<span class="pill">Not registered</span>');
+    var tag = pend[f.id] ? '<span class="pill warn">⏳ to review</span>' : '<span class="pill ok">✅ checked</span>';
     return '<div class="li"' + (i === 0 ? ' style="background:#eef7f5;border-radius:10px"' : '') + ' onclick="revPick(\'' + f.id + '\')"><div><b class="noen">' + esc(f.apellido) + '</b> <span class="muted noen">' + esc(f.nombreMama || f.nombrePapa || '') + '</span><div class="small muted noen">' + esc(f.chicos || '') + '</div></div><div>' + tag + '</div></div>';
-  }).join('') : '<p class="muted small">Family not found. Try fewer letters or the mother\'s name.</p>';
+  }).join('') : '<p class="muted small">Not found among the families to review or already checked. Try fewer letters or the mother\'s name.</p>';
 }
 function revPick(fid) {
   REV_Q = ''; var i = $('#rq'); if (i) i.value = ''; $('#rres').innerHTML = '';
