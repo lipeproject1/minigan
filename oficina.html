@@ -2887,7 +2887,7 @@ function tgLoad() { call('tgSettings').then(tgRender).catch(function () { var b 
 function tgRender(t) {
   var b = $('#tgBox'); if (!b) return;
   var us = (t.usuarios || []).filter(function (x) { return x.telegramActivo; });
-  b.innerHTML = '<div class="card"><h2>🤖 Bot de Telegram</h2>' +
+  b.innerHTML = '<div class="card noen"><h2>🤖 Bot de Telegram</h2>' +
     '<p class="small muted">Las directoras y la secretaria consultan familias y cargan pagos desde Telegram. Creá el bot hablando con <b>@BotFather</b> en Telegram (/newbot) y pegá acá el token que te da.</p>' +
     '<div class="grid2">' + fld('Token de BotFather', 'tgT', '', 'type="password" autocomplete="off" placeholder="' + (t.tieneToken ? 'guardado ' + esc(t.tokenMask) + ' (dejá vacío para no cambiarlo)' : '123456:ABC…') + '"') +
     fld('@nombre del bot', 'tgB', t.bot, 'autocapitalize="off" placeholder="MiniGanIsroelBot"') +
