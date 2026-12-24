@@ -2778,6 +2778,8 @@ function renderSettings(pin) {
     return '<div class="li" style="cursor:default"><div><b>' + esc(u.nombre) + '</b> <span class="pill ' + (u.activo ? 'pri' : '') + '">' + esc(u.rolNombre) + (u.activo ? '' : ' · inactivo') + '</span><div class="small muted">' + esc(u.email) + '</div></div>' +
       '<div><button class="btn ghost sm" onclick="userForm(\'' + u.id + '\')">Editar</button><button class="btn ghost sm" onclick="resetPin(\'' + u.id + '\',\'' + esc(u.nombre) + '\')">Nuevo PIN</button></div></div>';
   }).join('') + '<div id="uform"></div><div class="actions"><button class="btn sec" onclick="userForm(\'\')">+ Agregar usuario (ej: jefa de madrijot)</button></div></div>';
+  h += '<div id="tgBox"><div class="card"><h2>🤖 Bot de Telegram</h2><p class="small muted">Cargando…</p></div></div>';
+  setTimeout(tgLoad, 50);
   h += '<div class="card"><h2>⭐ Semana con precio propio</h2><p class="small muted">Para una sala, una semana puede tener su propio precio (ej: la semana 1 de Kita Alef, Beis y Guimel). Esa semana se cobra con este precio y las demás semanas como siempre. Si el precio queda vacío, se cobra normal.</p>' +
     (d.salas || []).filter(function (s) { return s.semanaEspecial || s.precioEspecial; }).map(function (s) {
       var k = String(s.sala).replace(/[^a-zA-Z0-9]/g, '_');
@@ -2876,9 +2878,29 @@ function userForm(id) {
     sel('Rol', 'uR', [['admin', 'Administrador (ve todo)'], ['directora', 'Directora (ve todo)'], ['secretaria', 'Secretaria'], ['jefa', 'Jefa de madrijot (listas, grupos, fotos y gastos)']], u.rol, 'onchange="$(\'#uDivW\').style.display=this.value===\'jefa\'?\'\':\'none\'"') +
     '<div id="uDivW"' + (u.rol === 'jefa' ? '' : ' style="display:none"') + '>' + sel('División (solo ve sus salas)', 'uD', [['', 'Todas las salas'], ['Maternal y Peuton', 'Maternal y Peuton'], ['Gan', 'Gan'], ['Primaria', 'Primaria'], ['VIP', 'VIP']], u.division || '') + '</div></div>' +
     '<label class="chk"><input type="checkbox" id="uA" ' + (u.activo ? 'checked' : '') + '><span>Activo</span></label>' +
+    (u.rol === 'jefa' && u.id ? '' : '<div class="grid2" style="margin-top:6px">' + fld('Usuario de Telegram (sin @)', 'uTG', u.telegramUsername || '', 'autocapitalize="off" placeholder="ej: bailab"') + '</div>' +
+      '<label class="chk"><input type="checkbox" id="uTGA" ' + (u.telegramActivo === 'SI' || u.telegramActivo === true ? 'checked' : '') + '><span>🤖 Puede usar el bot de Telegram' + (u.telegramUserId ? ' <span class="tiny" style="color:var(--ok)">(vinculado)</span>' : '') + '</span></label>') +
     '<div class="actions"><button class="btn sm" onclick="saveUser(this,\'' + (u.id || '') + '\')">Guardar</button></div></div>';
 }
-function saveUser(btn, id) { busy(btn, call('saveUser', { id: id, nombre: v('uN'), email: v('uE'), celular: v('uC'), rol: v('uR'), division: v('uD'), activo: v('uA') })).then(function (d) { SET = d; renderSettings(d.pinNuevo); window.scrollTo(0, 0); }).catch(fail); }
+// ---- 🤖 Bot de Telegram (configuración)
+function tgLoad() { call('tgSettings').then(tgRender).catch(function () { var b = $('#tgBox'); if (b) b.innerHTML = ''; }); }
+function tgRender(t) {
+  var b = $('#tgBox'); if (!b) return;
+  var us = (t.usuarios || []).filter(function (x) { return x.telegramActivo; });
+  b.innerHTML = '<div class="card"><h2>🤖 Bot de Telegram</h2>' +
+    '<p class="small muted">Las directoras y la secretaria consultan familias y cargan pagos desde Telegram. Creá el bot hablando con <b>@BotFather</b> en Telegram (/newbot) y pegá acá el token que te da.</p>' +
+    '<div class="grid2">' + fld('Token de BotFather', 'tgT', '', 'type="password" autocomplete="off" placeholder="' + (t.tieneToken ? 'guardado ' + esc(t.tokenMask) + ' (dejá vacío para no cambiarlo)' : '123456:ABC…') + '"') +
+    fld('@nombre del bot', 'tgB', t.bot, 'autocapitalize="off" placeholder="MiniGanIsroelBot"') +
+    sel('Cómo recibe los mensajes', 'tgM', [['webhook', 'Al instante (webhook)'], ['polling', 'Revisa cada minuto (si el webhook falla)']], t.modo) + '</div>' +
+    '<label class="chk"><input type="checkbox" id="tgA" ' + (t.activo ? 'checked' : '') + '><span>Bot activo</span></label>' +
+    (t.estado ? '<div class="small" style="margin-top:6px">' + (t.estado.error ? '⚠️ Último error de Telegram: ' + esc(t.estado.error) : '✅ Conectado') + (t.estado.pendientes ? ' · ' + t.estado.pendientes + ' mensajes en cola' : '') + '</div>' : '') +
+    (t.bot && t.activo ? '<div class="small" style="margin-top:6px">Link: <a href="https://t.me/' + esc(t.bot) + '" target="_blank">t.me/' + esc(t.bot) + '</a></div>' : '') +
+    '<div class="small" style="margin-top:8px"><b>Quiénes pueden usarlo:</b> ' + (us.length ? us.map(function (x) { return esc(x.nombre) + ' (@' + esc(x.telegramUsername) + (x.vinculado ? ' ✅' : ' · todavía no escribió') + ')'; }).join(', ') : 'nadie todavía. Editá cada usuario arriba y poné su usuario de Telegram.') + '</div>' +
+    '<div class="actions"><button class="btn sm" onclick="tgSave(this)">Guardar</button>' + (t.tieneToken ? '<button class="btn ghost sm" style="color:var(--bad)" onclick="tgDel()">Eliminar integración</button>' : '') + '</div></div>';
+}
+function tgSave(btn) { busy(btn, call('tgSave', { token: v('tgT'), bot: v('tgB'), modo: v('tgM'), activo: v('tgA') })).then(function (t) { tgRender(t); toast(t.activo ? '🤖 Bot activo' : 'Guardado'); }).catch(fail); }
+function tgDel() { if (!confirm('¿Eliminar el bot? Se borra el token y deja de funcionar.')) return; call('tgDelete').then(function (t) { tgRender(t); toast('Integración eliminada'); }).catch(fail); }
+function saveUser(btn, id) { var q = { id: id, nombre: v('uN'), email: v('uE'), celular: v('uC'), rol: v('uR'), division: v('uD'), activo: v('uA') }; if ($('#uTG')) { q.telegramUsername = v('uTG'); q.telegramActivo = v('uTGA'); } busy(btn, call('saveUser', q)).then(function (d) { SET = d; renderSettings(d.pinNuevo); window.scrollTo(0, 0); }).catch(fail); }
 function resetPin(id, n) { if (!confirm('¿Generar un PIN nuevo para ' + n + '?')) return; call('resetPin', { id: id }).then(function (r) { renderSettings(r.pin); window.scrollTo(0, 0); }).catch(fail); }
 
 // ---------------------------------------------------------------- archivos y cuenta
