@@ -522,6 +522,7 @@ VIEWS.inicio = function () {
         '<div class="actions"><button class="btn acc block" onclick="show(\'gastos\')">📸 Cargar un gasto</button><button class="btn sec block" onclick="show(\'listas\')">Listas por sala</button></div>';
       return V(h);
     }
+    if (USER.rol === 'secretaria') h += parcHtml(d.parciales);
     if (USER.rol === 'secretaria' && d.devolver) h += '<div id="devBox">' + devHtml(d.devolver) + '</div>';
     if (USER.rol === 'secretaria' && d.consultasAbiertas) h += '<div class="banner warn">❓ Baila te dejó ' + d.consultasAbiertas + (d.consultasAbiertas === 1 ? ' consulta' : ' consultas') + ' sobre pagos. <a href="#" onclick="checkQuestions();return false">Responder</a></div>';
     if (USER.rol === 'directora' && (d.porRevisar || d.respuestasNuevas)) h += '<div class="banner info">🔎 ' + (d.porRevisar ? d.porRevisar + ' pagos para revisar' : '') + (d.porRevisar && d.respuestasNuevas ? ' · ' : '') + (d.respuestasNuevas ? d.respuestasNuevas + ' respuestas de la secretaria' : '') + ' → <a href="#" onclick="show(\'revisar\');return false">Revisar pagos</a></div>';
@@ -554,6 +555,7 @@ VIEWS.inicio = function () {
         '<div class="stat" style="cursor:pointer" onclick="show(\'pagos\')"><b>USD ' + Number(f.usd || 0).toLocaleString('es-AR') + '</b><span>💵 dólares recibidos' + (f.usdArs ? ' (≈ ' + money(f.usdArs) + ')' : '') + '</span></div></div>' +
         (d.gastosPorRevisar ? '<div class="banner warn" style="margin-bottom:0">' + d.gastosPorRevisar + ' gastos para revisar → <a href="#" onclick="show(\'gastos\');return false">ver</a></div>' : '') + '</div>' +
         '<div id="ebBox"></div>' +
+        parcHtml(d.parciales) +
         (d.caja ? cajaHtml(d.caja) : '') +
         ((d.ebQuitados || []).length ? '<div class="card en"><h2>⏰ Pasaron a precio normal</h2><p class="small muted">No terminaron de pagar a tiempo y la app les quitó el early bird (no se tocaron becas, planes de pago ni precios especiales). Si a alguna familia se lo querés dejar, tocá ↩.</p>' +
           '<details><summary class="small">Ver las ' + d.ebQuitados.length + '</summary>' + d.ebQuitados.map(function (x) {
@@ -2103,6 +2105,15 @@ function revPick(fid) {
   else openFamily(fid);
 }
 // ↩ plata para devolver (directora en Revisar pagos, secretaria en Inicio)
+function parcHtml(l) {
+  if (!l || !l.length) return '';
+  return '<div class="card" style="border:2px solid #e3a33b"><h2>🎟️ ' + devT('Carnets sin la última semana', 'Carnets without the last week') + ' (' + l.length + ')</h2>' +
+    '<p class="small muted">' + devT('Tienen plan y todavía deben: el carnet salió sin la última semana. Cuando terminan de pagar, se les manda el completo. Unos días antes de la última semana llega un mail de aviso.', 'They have a plan and still owe, so the carnet went out without the last week. When they finish paying, send the full one. A few days before the last week an email reminder arrives.') + '</p>' +
+    l.map(function (x) {
+      return '<div class="li" style="cursor:pointer" onclick="openFamily(\'' + x.familiaId + '\')"><div><b class="noen">' + esc(x.apellido) + '</b> <span class="small muted noen">' + esc(x.chicos.map(function (k) { return k.nombre; }).join(', ')) + '</span></div>' +
+        '<div>' + (x.saldo > 0 ? '<span class="pill bad">' + devT('Debe', 'Owes') + ' ' + money(x.saldo) + '</span>' : '<span class="pill ok">' + devT('Pagó: mandar completo', 'Paid: send the full one') + '</span>') + '</div></div>';
+    }).join('') + '</div>';
+}
 function devT(es, en) { return USER && USER.rol === 'secretaria' ? es : en; }
 function devHtml(b) {
   if (!b || !(b.extra.length + b.hacer.length)) return '';
