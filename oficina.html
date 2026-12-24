@@ -347,7 +347,7 @@ if (typeof toast === 'function') { var _toastEs = toast; toast = function (m, b)
 var TABS = [
   ['inicio', 'Inicio', ['directora', 'secretaria', 'jefa']],
   ['revisarInsc', 'Inscripciones a revisar', ['directora', 'secretaria']],
-  ['revisar', 'Revisar pagos', ['directora']],
+  ['revisar', '✅ Review payments & carnets', ['directora']],
   ['contar', '💵 Contar plata', ['directora']],
   ['revisados', '✅ Pagos revisados', ['directora']],
   ['carnets', 'Carnets', ['directora']],
@@ -1850,6 +1850,7 @@ function renderReview() {
   var h = '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.pendientes + '</b><span>pagos para revisar</span></div>' +
     '<div class="stat"><b>' + d.consultasAbiertas.length + '</b><span>consultas esperando respuesta</span></div>' +
     '<div class="stat"><b style="color:var(--ok)">' + d.revisados + '</b><span>revisados OK (' + money(d.revisadoTotal) + ')</span></div></div>';
+  h += revDoneHtml(d.hechos || []);
   if ((d.porDirectora || []).length) {
     h += '<div class="card"><h2>👩‍💼 Plata revisada por cada directora</h2><p class="small muted">Cada pago revisado OK queda a nombre de quien lo revisó: esa plata le corresponde a ella.</p>' +
       d.porDirectora.map(function (b, i) {
@@ -1916,11 +1917,74 @@ function renderReview() {
           ' → <b>' + money(q.montoARS) + '</b>' + (q.comprobante ? ' <a href="#" onclick="viewFile(\'' + q.comprobante + '\');return false">📎</a>' : '') + '</div>';
       }).join('') +
       row('Pagó', money(f.pagado) + (dif === 0 ? ' <span style="color:var(--ok)">✅</span>' : dif < 0 ? ' <span style="color:var(--warn)">⚠️ ' + money(-dif) + ' de más</span>' : ' <span style="color:var(--bad)">· falta ' + money(dif) + '</span>')) +
+      revCountBox(f) +
       '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label></div>';
   }).join('');
   V(h);
 }
 var REV_T = '';
+// ---- todo en un lugar: contar el sobre al revisar, y mandar el carnet de lo que ya revisaste hoy ----
+function revCash(ps) {
+  var a = 0, u = 0, any = false;
+  (ps || []).forEach(function (q) {
+    if (!revEsEfe(q)) return; any = true;
+    if (q.usd) u += q.usd; else a += Number(q.montoARS || 0);
+    if (q.vuelto && q.vueltoOrigen !== 'caja') { if (q.vueltoMoneda === 'USD') u -= q.vuelto; else a -= q.vuelto; }
+  });
+  return any ? { ars: a, usd: u } : null;
+}
+function revCountBox(f) {
+  var e = revCash(f.pagos); if (!e) return '';
+  return '<div class="en" style="margin-top:10px;padding:10px;background:#f6f7ff;border-radius:12px">' +
+    '<div class="small">📦 Should be in the envelope: <b>' + money(e.ars) + (e.usd ? ' + USD ' + e.usd.toLocaleString('es-AR') : '') + '</b></div>' +
+    '<div class="small" style="margin:6px 0 4px"><b>🧮 What I counted</b> <span class="muted">(optional)</span></div>' +
+    '<div style="display:flex;gap:8px"><input id="rcA_' + f.familiaId + '" inputmode="numeric" placeholder="$ pesos" style="flex:1">' +
+    (e.usd ? '<input id="rcU_' + f.familiaId + '" inputmode="numeric" placeholder="USD" style="width:90px">' : '') + '</div></div>';
+}
+function revDoneHtml(l) {
+  if (!l.length) return '';
+  return '<div class="card en" style="border:2px solid var(--ok)"><h2>✅ You checked recently (' + l.length + ')</h2>' +
+    '<p class="small muted">What you counted and the carnets, all here.</p>' + l.map(function (f) {
+      var kids = f.chicos || [], sin = kids.filter(function (k) { return !k.carnet || k.parcial; });
+      var st = '';
+      if (f.efectivo) {
+        var esp = money(f.esperaArs) + (f.esperaUsd ? ' + USD ' + f.esperaUsd.toLocaleString('es-AR') : '');
+        if (f.contado) {
+          var da = f.contado.ars - f.esperaArs, du = f.contado.usd - f.esperaUsd, ok = !da && !du;
+          st = '<div class="small">🧮 You counted: <b>' + money(f.contado.ars) + (f.contado.usd || f.esperaUsd ? ' + USD ' + f.contado.usd.toLocaleString('es-AR') : '') + '</b> ' +
+            (ok ? '<span style="color:var(--ok)">✅ matches</span>' : '<span style="color:var(--bad)">⚠️ should be ' + esp + ' (' + (da ? (da > 0 ? '+' : '−') + money(Math.abs(da)) : '') + (du ? ' ' + (du > 0 ? '+' : '−') + 'USD ' + Math.abs(du) : '') + ')</span>') + '</div>';
+        } else st = '<div class="small">📦 Should be in the envelope: <b>' + esp + '</b> · <span class="muted">you didn\'t write what you counted</span></div>';
+        st += '<div style="display:flex;gap:6px;margin-top:6px"><input id="rdA_' + f.familiaId + '" inputmode="numeric" placeholder="$ counted" style="flex:1">' +
+          '<input id="rdU_' + f.familiaId + '" inputmode="numeric" placeholder="USD" style="width:80px"><button class="btn sec sm" onclick="revSetCount(this,\'' + f.familiaId + '\')">' + (f.contado ? 'Change' : 'Save') + '</button></div>';
+      }
+      if (f.otros) st += '<div class="small">🏦 Transfers: <b>' + money(f.otros) + '</b></div>';
+      var debe = f.saldo > 0 ? '<div class="small" style="color:var(--bad)">Still owes ' + money(f.saldo) + (f.plan ? ' (payment plan)' : '') + '</div>' : '<div class="small" style="color:var(--ok)">✅ Paid in full</div>';
+      var car = kids.length ? '<div class="small" style="margin-top:6px">🎟️ ' + kids.map(function (k) { return esc(k.nombre) + (k.carnet && !k.parcial ? ' ✅' : k.parcial ? ' (partial)' : ' ⏳'); }).join(' · ') + '</div>' +
+        '<div class="actions" style="margin-top:6px">' + (sin.length ? '<button class="btn acc sm" onclick="revCarnet(this,\'' + f.familiaId + '\')">🎟️ Send carnet' + (kids.length > 1 ? 's' : '') + '</button>' : '<button class="btn ghost sm" onclick="revCarnet(this,\'' + f.familiaId + '\',true)">🎟️ Resend carnet</button>') +
+        (kids.length > 1 ? '<button class="btn ghost sm" onclick="revCarnetPick(\'' + f.familiaId + '\')">🎟️ Choose which kids</button>' : '') + '</div><div id="rdP_' + f.familiaId + '"></div>' : '';
+      return '<div class="kid" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> <span class="muted small">' + esc(f.nombreMama) + '</span></div>' +
+        '<button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' + st + debe + car + '</div>';
+    }).join('') + '</div>';
+}
+function revDone(fid) { return (REV.hechos || []).filter(function (x) { return x.familiaId === fid; })[0]; }
+function revSetCount(btn, fid) {
+  var a = $('#rdA_' + fid).value, u = $('#rdU_' + fid).value;
+  if (a === '' && u === '') { toast('Primero escribí lo que contaste', true); return; }
+  busy(btn, call('setCounted', { familiaId: fid, ars: numIn(a) || 0, usd: numIn(u) || 0 })).then(function (d) { REV = d; renderReview(); toast('🧮 Guardado'); }).catch(fail);
+}
+function revCarnet(btn, fid, again) {
+  var f = revDone(fid); if (!f) return;
+  var force = !!again;
+  if (f.saldo > 0 && !f.plan) { if (!confirm('Esta familia todavía debe ' + money(f.saldo) + '. ¿Mandar el carnet igual?')) return; force = true; }
+  busy(btn, call('sendCarnet', { familiaId: fid, force: force })).then(function (r) {
+    if (!r.enviado && r.revisar && confirm(r.motivo + '.\n¿Ya lo revisaste y querés mandarlo igual?')) return call('sendCarnet', { familiaId: fid, force: true });
+    return r;
+  }).then(function (r) { toast((r.enviado ? '🎟️ ' : '') + r.motivo, !r.enviado); VIEWS.revisar(); }).catch(fail);
+}
+function revCarnetPick(fid) {
+  var f = revDone(fid); if (!f) return;
+  carnetPick($('#rdP_' + fid), fid, f.chicos.map(function (k) { return { insId: k.insId, nombre: k.nombre, sala: k.sala, precio: k.precio, carnet: k.carnet && !k.parcial }; }), function () { VIEWS.revisar(); });
+}
 // early bird vencido: la directora decide si se lo deja
 function ebPendHtml(fid, e) {
   if (!e) return '';
@@ -1978,7 +2042,9 @@ function revFamOk(el, fid) {
   if (REV_T) { var ps = (f.pagos || []).filter(function (q) { return REV_T === 'efectivo' ? revEsEfe(q) : !revEsEfe(q); });
     f = { pagoIds: ps.map(function (q) { return q.id; }), aRevisar: ps.reduce(function (s, q) { return s + q.montoARS; }, 0) }; }
   el.disabled = true;
-  call('markReviewed', { ids: f.pagoIds }).then(function (d) {
+  var q = { ids: f.pagoIds }, ia = $('#rcA_' + fid), iu = $('#rcU_' + fid);
+  if (ia && (ia.value !== '' || (iu && iu.value !== ''))) { q.contadoArs = numIn(ia.value) || 0; q.contadoUsd = iu ? (numIn(iu.value) || 0) : 0; }
+  call('markReviewed', q).then(function (d) {
     REV = d; renderReview();
     toast('Pago OK ✓ · ' + money(f.aRevisar) + ' a nombre de ' + USER.nombre + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') : ''));
   }).catch(function (e) { el.disabled = false; el.checked = false; fail(e); });
