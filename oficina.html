@@ -1973,7 +1973,7 @@ function revFicha(f) {
     (x.notas ? '<div>📝 ' + esc(x.notas) + '</div>' : '') + '</div>';
 }
 function revPayTxt(q) {
-  return (q.usd ? '<b>USD ' + q.usd.toLocaleString('es-AR') + '</b> a ' + money(q.tipoCambio) + ' = ' + money(Math.round(q.usd * q.tipoCambio)) : esc(q.metodo) + (q.cuenta ? ' → ' + esc(q.cuenta) : '')) +
+  return (q.concepto === 'Donación' ? '<b style="color:#7a3fd1">🎁 Donation</b> (part of the same transfer) · ' : q.concepto === 'Devolución' ? '<b style="color:#b45309">↩ Refund</b> · ' : '') + (q.usd ? '<b>USD ' + q.usd.toLocaleString('es-AR') + '</b> a ' + money(q.tipoCambio) + ' = ' + money(Math.round(q.usd * q.tipoCambio)) : esc(q.metodo) + (q.cuenta ? ' → ' + esc(q.cuenta) : '')) +
     (q.vuelto ? '<br>↩️ <b>Vuelto: ' + (q.vueltoMoneda === 'USD' ? 'USD ' + q.vuelto.toLocaleString('es-AR') : money(q.vuelto) + ' en pesos') + '</b>' + vuOrigTxt(q) : '') +
     (q.titular ? '<br><span class="tiny muted noen">A nombre de: ' + esc(q.titular) + '</span>' : '') +
     (q.nota ? '<br><span class="tiny muted noen">' + esc(q.nota) + '</span>' : '');
