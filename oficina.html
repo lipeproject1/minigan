@@ -1959,7 +1959,7 @@ function revDoneHtml(l) {
       }
       if (f.otros) st += '<div class="small">🏦 Transfers: <b>' + money(f.otros) + '</b></div>';
       var debe = f.saldo > 0 ? '<div class="small" style="color:var(--bad)">Still owes ' + money(f.saldo) + (f.plan ? ' (payment plan)' : '') + '</div>' : '<div class="small" style="color:var(--ok)">✅ Paid in full</div>';
-      var car = kids.length ? '<div class="small" style="margin-top:6px">🎟️ ' + kids.map(function (k) { return esc(k.nombre) + (k.carnet && !k.parcial ? ' ✅' : k.parcial ? ' (partial)' : ' ⏳'); }).join(' · ') + '</div>' +
+      var car = kids.length ? '<div class="small" style="margin-top:6px">' + (sin.length ? '🎟️ ' : '<b style="color:var(--ok)">🎟️ Carnet already sent:</b> ') + kids.map(function (k) { return esc(k.nombre) + (k.carnet && !k.parcial ? ' ✅' : k.parcial ? ' (partial)' : ' ⏳'); }).join(' · ') + '</div>' +
         '<div class="actions" style="margin-top:6px">' + (sin.length ? '<button class="btn acc sm" onclick="revCarnet(this,\'' + f.familiaId + '\')">🎟️ Send carnet' + (kids.length > 1 ? 's' : '') + '</button>' : '<button class="btn ghost sm" onclick="revCarnet(this,\'' + f.familiaId + '\',true)">🎟️ Resend carnet</button>') +
         (kids.length > 1 ? '<button class="btn ghost sm" onclick="revCarnetPick(\'' + f.familiaId + '\')">🎟️ Choose which kids</button>' : '') + '</div><div id="rdP_' + f.familiaId + '"></div>' : '';
       return '<div class="kid" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> <span class="muted small">' + esc(f.nombreMama) + '</span></div>' +
