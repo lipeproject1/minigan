@@ -1049,13 +1049,13 @@ function setEnroll(id, estado) {
 function giveEB(id, efe) {
   if (!confirm(efe ? '¿Darle el early bird EFECTIVO (20%)? Se le pone el precio early bird y el descuento por efectivo a la familia.' : '¿Darle el early bird (15%)? Su precio pasa al precio early bird.')) return;
   var q = { id: id, efectivo: !!efe };
-  if (USER.rol === 'secretaria') { var a = prompt('¿Quién lo aprobó? (Baila o Elka)', ''); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
+  if (USER.rol === 'secretaria') { var a = prompt('¿Quién lo aprobó? (Baila o Elka)', 'Elka'); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
   call('giveEarlyBird', q).then(function (d) { famRefresh(d); toast('⏰ Early bird puesto'); }).catch(fail);
 }
 function changePrice(id, cur) {
   var n = prompt('Precio final para este chico:', cur); if (n === null) return;
   var q = { id: id, precioFinal: numIn(n) };
-  if (USER.rol === 'secretaria') { var a = prompt('¿Quién aprobó este precio? (Baila o Elka)', ''); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
+  if (USER.rol === 'secretaria') { var a = prompt('¿Quién aprobó este precio? (Baila o Elka)', 'Elka'); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
   call('setPrice', q).then(function (d) { famRefresh(d); toast('Precio actualizado'); }).catch(fail);
 }
 function carnetToast(c) { if (c && c.enviado) setTimeout(function () { toast('🎟️ ' + c.motivo); }, 1200); }
