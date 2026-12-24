@@ -1850,6 +1850,9 @@ function renderReview() {
   var h = '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.pendientes + '</b><span>pagos para revisar</span></div>' +
     '<div class="stat"><b>' + d.consultasAbiertas.length + '</b><span>consultas esperando respuesta</span></div>' +
     '<div class="stat"><b style="color:var(--ok)">' + d.revisados + '</b><span>revisados OK (' + money(d.revisadoTotal) + ')</span></div></div>';
+  h += '<div class="card en"><input id="rq" placeholder="🔍 Search family (2 letters is enough)…" oninput="REV_Q=this.value;revFilter()" onkeydown="if(event.key===\'Enter\'){var x=$(\'#rres .li\');if(x)x.click();event.preventDefault();}" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:18px" value="' + esc(REV_Q) + '"><div id="rres" class="list"></div>' +
+    '<div class="actions" style="margin-top:8px"><button class="btn acc" onclick="revJump()">⏳ To review (' + (d.familias || []).length + ')</button>' +
+    ((d.hechos || []).length ? '<button class="btn ghost" onclick="revGo(\'rdBox\')">✅ Checked recently (' + d.hechos.length + ')</button>' : '') + '</div></div>';
   h += revDoneHtml(d.hechos || []);
   if ((d.porDirectora || []).length) {
     h += '<div class="card"><h2>👩‍💼 Plata revisada por cada directora</h2><p class="small muted">Cada pago revisado OK queda a nombre de quien lo revisó: esa plata le corresponde a ella.</p>' +
@@ -1889,6 +1892,7 @@ function renderReview() {
     g.pagos = ps; g.pagoIds = ps.map(function (q) { return q.id; }); g.aRevisar = ps.reduce(function (s, q) { return s + q.montoARS; }, 0);
     return g;
   }).filter(Boolean);
+  h += '<div id="revList"></div>';
   if (all.length) h += '<div class="chips" style="margin:12px 0">' + [['', 'Todos'], ['efectivo', '💵 Efectivo'], ['transf', '🏦 Transferencia']].map(function (c) {
     return '<button class="' + (REV_T === c[0] ? 'on' : '') + '" onclick="REV_T=\'' + c[0] + '\';renderReview()">' + c[1] + ' (' + cntT[c[0]] + ')</button>';
   }).join('') + '</div>';
@@ -1921,6 +1925,7 @@ function renderReview() {
       '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label></div>';
   }).join('');
   V(h);
+  if (REV_Q) revFilter();
 }
 var REV_T = '';
 // ---- todo en un lugar: contar el sobre al revisar, y mandar el carnet de lo que ya revisaste hoy ----
@@ -1943,7 +1948,7 @@ function revCountBox(f) {
 }
 function revDoneHtml(l) {
   if (!l.length) return '';
-  return '<div class="card en" style="border:2px solid var(--ok)"><h2>✅ You checked recently (' + l.length + ')</h2>' +
+  return '<div class="card en" id="rdBox" style="border:2px solid var(--ok)"><h2>✅ You checked recently (' + l.length + ')</h2>' +
     '<p class="small muted">What you counted and the carnets, all here.</p>' + l.map(function (f) {
       var kids = f.chicos || [], sin = kids.filter(function (k) { return !k.carnet || k.parcial; });
       var st = '';
@@ -1962,9 +1967,52 @@ function revDoneHtml(l) {
       var car = kids.length ? '<div class="small" style="margin-top:6px">' + (sin.length ? '🎟️ ' : '<b style="color:var(--ok)">🎟️ Carnet already sent:</b> ') + kids.map(function (k) { return esc(k.nombre) + (k.carnet && !k.parcial ? ' ✅' : k.parcial ? ' (partial)' : ' ⏳'); }).join(' · ') + '</div>' +
         '<div class="actions" style="margin-top:6px">' + (sin.length ? '<button class="btn acc sm" onclick="revCarnet(this,\'' + f.familiaId + '\')">🎟️ Send carnet' + (kids.length > 1 ? 's' : '') + '</button>' : '<button class="btn ghost sm" onclick="revCarnet(this,\'' + f.familiaId + '\',true)">🎟️ Resend carnet</button>') +
         (kids.length > 1 ? '<button class="btn ghost sm" onclick="revCarnetPick(\'' + f.familiaId + '\')">🎟️ Choose which kids</button>' : '') + '</div><div id="rdP_' + f.familiaId + '"></div>' : '';
-      return '<div class="kid" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> <span class="muted small">' + esc(f.nombreMama) + '</span></div>' +
+      return '<div class="kid" id="rd_' + f.familiaId + '" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> <span class="muted small">' + esc(f.nombreMama) + '</span></div>' +
         '<button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' + st + debe + car + '</div>';
     }).join('') + '</div>';
+}
+// buscador y "ir a los que hay que revisar"
+var REV_Q = '', REV_ALL = null;
+function revGo(id) { var e = document.getElementById(id); if (!e) return; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.style.transition = 'box-shadow .3s'; e.style.boxShadow = '0 0 0 4px var(--acc)'; setTimeout(function () { e.style.boxShadow = ''; }, 1800); }
+function revJump() {
+  if (!(REV.familias || []).length) { toast('No hay pagos para revisar 👍'); return; }
+  if (REV_T) { REV_T = ''; renderReview(); }
+  revGo('revList');
+}
+function revFilter() {
+  var el = $('#rres'); if (!el) return;
+  var q = fzNorm(REV_Q || '');
+  if (!q) { el.innerHTML = ''; return; }
+  if (!REV_ALL) {
+    el.innerHTML = '<div class="center"><span class="spin dark"></span></div>';
+    call('searchFamilies', { q: '', filtro: '' }).then(function (list) {
+      REV_ALL = list.map(function (f) {
+        f._ap = fzNorm(f.apellido); f._apW = f._ap.split(' ').filter(String);
+        f._all = fzNorm([f.apellido, f.nombreMama, f.nombrePapa, f.chicos].join(' ')); f._words = f._all.split(' ').filter(String);
+        f._tel = String(f.celMama || '').replace(/\D/g, '') + ' ' + String(f.celPapa || '').replace(/\D/g, '');
+        return f;
+      });
+      revFilter();
+    }).catch(fail);
+    return;
+  }
+  var pend = {}, done = {};
+  (REV.familias || []).forEach(function (f) { pend[f.familiaId] = 1; });
+  (REV.hechos || []).forEach(function (f) { done[f.familiaId] = 1; });
+  var list = REV_ALL.map(function (f) { return { f: f, s: fzScore(f, q) + (pend[f.id] ? 0.5 : 0) }; }).filter(function (x) { return x.s > 0.5 || (x.s > 0 && !pend[x.f.id]); })
+    .sort(function (a, b) { return b.s - a.s || String(a.f.apellido).localeCompare(String(b.f.apellido)); }).slice(0, 8).map(function (x) { return x.f; });
+  el.innerHTML = list.length ? list.map(function (f, i) {
+    var tag = pend[f.id] ? '<span class="pill warn">⏳ to review</span>' : done[f.id] ? '<span class="pill ok">✅ checked</span>' : (f.inscriptos ? saldoPill(f.saldo) : '<span class="pill">Not registered</span>');
+    return '<div class="li"' + (i === 0 ? ' style="background:#eef7f5;border-radius:10px"' : '') + ' onclick="revPick(\'' + f.id + '\')"><div><b class="noen">' + esc(f.apellido) + '</b> <span class="muted noen">' + esc(f.nombreMama || f.nombrePapa || '') + '</span><div class="small muted noen">' + esc(f.chicos || '') + '</div></div><div>' + tag + '</div></div>';
+  }).join('') : '<p class="muted small">Family not found. Try fewer letters or the mother\'s name.</p>';
+}
+function revPick(fid) {
+  REV_Q = ''; var i = $('#rq'); if (i) i.value = ''; $('#rres').innerHTML = '';
+  if ((REV.familias || []).some(function (f) { return f.familiaId === fid; })) {
+    if (REV_T && !document.getElementById('rf_' + fid)) { REV_T = ''; renderReview(); }
+    revGo('rf_' + fid);
+  } else if (document.getElementById('rd_' + fid)) revGo('rd_' + fid);
+  else openFamily(fid);
 }
 function revDone(fid) { return (REV.hechos || []).filter(function (x) { return x.familiaId === fid; })[0]; }
 function revSetCount(btn, fid) {
