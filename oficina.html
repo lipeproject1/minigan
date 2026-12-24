@@ -1376,6 +1376,11 @@ function renderMBA() {
       var mov = b.gastos || b.salidas || b.entradas;
       return '<div class="kid" style="margin-top:8px"><div class="kid-h"><div><b>' + esc(b.alias) + '</b>' + (b.titular ? ' <span class="tiny muted">' + esc(b.titular) + '</span>' : '') + '</div><div class="price">' + money(mov ? b.queda : b.entro) + '</div></div>' +
         row('Pagos de familias (' + b.nPagos + ')', b.familias ? money(b.familias) : '') +
+        ((b.lista || []).length ? '<details style="margin:4px 0"><summary class="small" style="cursor:pointer;color:var(--pri)">👀 Ver quién mandó (' + b.lista.length + ')</summary>' + b.lista.map(function (x) {
+          return '<div class="li" style="cursor:pointer" onclick="' + (x.familiaId ? 'openFamily(\'' + x.familiaId + '\')' : '') + '"><div><b>' + esc(x.familia || '—') + '</b>' + (x.concepto && x.concepto !== 'Cuota' ? ' <span class="tiny">(' + esc(x.concepto) + ')</span>' : '') +
+            '<div class="tiny muted">' + fdate(x.fecha) + (x.titular ? ' · a nombre de: ' + esc(x.titular) : '') + '</div></div><div class="price" style="white-space:nowrap">' + money(x.monto) +
+            (x.comprobante ? ' <a href="#" onclick="event.stopPropagation();viewFileInline(\'' + x.comprobante + '\');return false">📎</a>' : '') + '</div></div>';
+        }).join('') + '</details>' : '') +
         row('Donaciones', b.donaciones ? money(b.donaciones) : '') +
         (b.usd ? row('En dólares', 'USD ' + b.usd.toLocaleString('es-AR')) : '') +
         row(b.tipo === 'efectivo' ? 'Sacado de cuentas / entró (' + b.nEntradas + ')' : 'Entró de otra cuenta / depósitos (' + b.nEntradas + ')', b.entradas ? '+' + money(b.entradas) : '', 'color:var(--ok)') +
