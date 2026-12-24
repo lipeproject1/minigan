@@ -2166,6 +2166,8 @@ function revFamOk(el, fid) {
   if (ia && (ia.value !== '' || (iu && iu.value !== ''))) { q.contadoArs = numIn(ia.value) || 0; q.contadoUsd = iu ? (numIn(iu.value) || 0) : 0; }
   call('markReviewed', q).then(function (d) {
     REV = d; renderReview();
+    // enseguida: llevarla a esa familia en "Revisados", con los botones del carnet
+    setTimeout(function () { revGo('rd_' + fid); }, 150);
     toast('Pago OK ✓ · ' + money(f.aRevisar) + ' a nombre de ' + USER.nombre + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') : ''));
   }).catch(function (e) { el.disabled = false; el.checked = false; fail(e); });
 }
