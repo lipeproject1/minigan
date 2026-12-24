@@ -930,6 +930,7 @@ function renderFamily() {
       '<button class="btn sec sm" onclick="enrollForm(' + i + ')">' + (ins ? 'Cambiar' : 'Inscribir') + '</button>' +
       (ins && ins.estado === 'Espera' && can('directora,secretaria') ? '<button class="btn sm" onclick="setEnroll(\'' + ins.id + '\',\'Inscripto\')">✓ Darle el lugar</button>' : '') +
       (ins ? '<button class="btn ghost sm" onclick="setEnroll(\'' + ins.id + '\',\'Baja\')">Dar de baja</button>' : '') +
+      (ins && can('directora') ? '<button class="btn ghost sm" onclick="carnetSee(this,\'' + ins.id + '\')">📄 ' + (ins.carnetEnviado ? 'Ver carnet' : 'Vista previa del carnet') + '</button>' : '') +
       (ins && can('directora,secretaria') ? '<button class="btn ghost sm" onclick="changePrice(\'' + ins.id + '\',' + Number(ins.precioFinal) + ')">Cambiar precio</button>' : '') +
       (ins && can('directora,secretaria') && String(ins.earlyBird).toUpperCase() !== 'SI' ? '<button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',false)">⏰ Dar early bird (15%)</button><button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',true)">⏰ Early bird efectivo (20%)</button>' : '') +
       (!ins && k.baja ? '<button class="btn ghost sm" onclick="setEnroll(\'' + k.baja.id + '\',\'Inscripto\')">Reactivar</button>' : '') +
@@ -1922,6 +1923,7 @@ function revCardHtml(f) {
       '<button class="btn ghost sm" title="Abrir ficha" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' +
       (f.chicos.length ? f.chicos.map(function (k) {
         return '<div class="tot" style="align-items:flex-start"><div><b>' + esc(k.nombre) + '</b> · <span>' + esc(k.sala) + '</span> · <b>' + weeksTxt(k.semanas) + '</b>' + (k.carnet ? ' <span class="tiny" style="color:var(--ok)">🎟️ ' + (k.carnetParcial ? 'carnet without last week' : 'carnet sent') + '</span>' : '') +
+          ' <button class="btn ghost sm" style="padding:2px 8px" onclick="carnetSee(this,\'' + k.insId + '\')">📄 ' + (k.carnet ? 'See carnet' : 'Preview carnet') + '</button>' +
           '<div class="small" style="color:' + (k.pct ? 'var(--ok)' : 'var(--muted)') + '">' + esc(k.etiqueta) + (k.pct ? ' <span class="muted">(lista ' + money(k.precioLista) + ')</span>' : '') + '</div></div>' +
           '<div class="price">' + money(k.precio) + '</div></div>';
       }).join('') : '<p class="muted small">Sin chicos inscriptos.</p>') +
