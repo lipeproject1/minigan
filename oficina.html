@@ -1849,7 +1849,7 @@ function renderChk() {
   if (dias.length > 1) h += '<div class="card"><div class="tot big"><div>Total' + (CHK_Q ? ' de ' + esc(CHK_Q) : '') + '<div class="tiny muted">Pesos ' + money(gP) + (gU ? ' · USD ' + gU.toLocaleString('es-AR') : '') + '</div></div><div>' + money(gA) + '</div></div></div>';
   V(h);
 }
-VIEWS.revisar = function () { call('reviewList').then(function (d) { REV = d; renderReview(); }).catch(fail); };
+VIEWS.revisar = function () { REV_KEEP = {}; call('reviewList').then(function (d) { REV = d; renderReview(); }).catch(fail); };
 function renderReview() {
   var d = REV;
   var h = '<div class="stats" style="margin-top:12px"><div class="stat"><b>' + d.pendientes + '</b><span>pagos para revisar</span></div>' +
@@ -1901,8 +1901,16 @@ function renderReview() {
   if (all.length) h += '<div class="chips" style="margin:12px 0">' + [['', 'Todos'], ['efectivo', '💵 Efectivo'], ['transf', '🏦 Transferencia']].map(function (c) {
     return '<button class="' + (REV_T === c[0] ? 'on' : '') + '" onclick="REV_T=\'' + c[0] + '\';renderReview()">' + c[1] + ' (' + cntT[c[0]] + ')</button>';
   }).join('') + '</div>';
-  if (!fams.length) h += '<div class="card"><p class="muted">No hay pagos nuevos para revisar. 👍</p></div>';
-  h += fams.map(function (f) {
+  var kept = (d.hechos || []).filter(function (x) { return REV_KEEP[x.familiaId] !== undefined; });
+  if (!fams.length && !kept.length) h += '<div class="card"><p class="muted">No hay pagos nuevos para revisar. 👍</p></div>';
+  var keptAt = function (i) { return kept.filter(function (x) { return REV_KEEP[x.familiaId] === i; }).map(function (x) { return '<div class="card en" style="border:2px solid var(--ok)"><div class="small" style="color:var(--ok);font-weight:700">✅ Pago OK — checked</div>' + revDoneCard(x) + '</div>'; }).join(''); };
+  h += fams.map(function (f, fi) { return keptAt(fi) + revCardHtml(f); }).join('') + kept.filter(function (x) { return REV_KEEP[x.familiaId] >= fams.length; }).map(function (x) { return '<div class="card en" style="border:2px solid var(--ok)"><div class="small" style="color:var(--ok);font-weight:700">✅ Pago OK — checked</div>' + revDoneCard(x) + '</div>'; }).join('');
+  V(h);
+  if (REV_Q) revFilter();
+  revLoadImgs();
+}
+function revCardHtml(f) {
+  return [f].map(function (f) {
     var row = function (l, v, st) { return '<div class="tot"' + (st ? ' style="' + st + '"' : '') + '><div>' + l + '</div><div>' + v + '</div></div>'; };
     var dif = f.saldo;
     return '<div class="card" id="rf_' + f.familiaId + '"><div class="kid-h"><div><b style="font-size:20px">' + esc(f.apellido) + '</b> <span class="muted">' + esc(f.nombreMama) + '</span></div>' +
@@ -1924,9 +1932,6 @@ function renderReview() {
       ((f.pagoIds || []).length ? revCountBox(f) +
       '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label>' : '') + '</div>';
   }).join('');
-  V(h);
-  if (REV_Q) revFilter();
-  revLoadImgs();
 }
 // ---- ficha, pagos en orden y comprobantes, todo abierto en la tarjeta ----
 var REV_IMG = {};
@@ -2019,9 +2024,13 @@ function revCountBox(f) {
     (e.usd ? '<input id="rcU_' + f.familiaId + '" inputmode="numeric" placeholder="USD" style="width:90px">' : '') + '</div></div>';
 }
 function revDoneHtml(l) {
+  l = l.filter(function (f) { return !REV_KEEP[f.familiaId]; });
   if (!l.length) return '';
   return '<div class="card en" id="rdBox" style="border:2px solid var(--ok)"><h2>✅ You checked recently (' + l.length + ')</h2>' +
-    '<p class="small muted">What you counted and the carnets, all here.</p>' + l.map(function (f) {
+    '<p class="small muted">What you counted and the carnets, all here.</p>' + l.map(revDoneCard).join('') + '</div>';
+}
+var REV_KEEP = {};   // familias que acabás de marcar OK: quedan en su lugar con los botones del carnet
+function revDoneCard(f) {{
       var kids = f.chicos || [], sin = kids.filter(function (k) { return !k.carnet || k.parcial; });
       var st = '';
       if (f.efectivo) {
@@ -2041,8 +2050,7 @@ function revDoneHtml(l) {
         (kids.length > 1 ? '<button class="btn ghost sm" onclick="revCarnetPick(\'' + f.familiaId + '\')">🎟️ Choose which kids</button>' : '') + '</div><div id="rdP_' + f.familiaId + '"></div>' : '';
       return '<div class="kid" id="rd_' + f.familiaId + '" style="margin-top:10px"><div class="kid-h"><div><b style="font-size:17px">' + esc(f.apellido) + '</b> <span class="muted small">' + esc(f.nombreMama) + '</span></div>' +
         '<button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' + st + debe + car + '</div>';
-    }).join('') + '</div>';
-}
+}}
 // buscador y "ir a los que hay que revisar"
 var REV_Q = '', REV_ALL = null;
 function revGo(id) { var e = document.getElementById(id); if (!e) return; e.scrollIntoView({ behavior: 'smooth', block: 'start' }); e.style.transition = 'box-shadow .3s'; e.style.boxShadow = '0 0 0 4px var(--acc)'; setTimeout(function () { e.style.boxShadow = ''; }, 1800); }
@@ -2099,12 +2107,13 @@ function revCarnet(btn, fid, again) {
   busy(btn, call('sendCarnet', { familiaId: fid, force: force })).then(function (r) {
     if (!r.enviado && r.revisar && confirm(r.motivo + '.\n¿Ya lo revisaste y querés mandarlo igual?')) return call('sendCarnet', { familiaId: fid, force: true });
     return r;
-  }).then(function (r) { toast((r.enviado ? '🎟️ ' : '') + r.motivo, !r.enviado); VIEWS.revisar(); }).catch(fail);
+  }).then(function (r) { toast((r.enviado ? '🎟️ ' : '') + r.motivo, !r.enviado); revReload(); }).catch(fail);
 }
 function revCarnetPick(fid) {
   var f = revDone(fid); if (!f) return;
-  carnetPick($('#rdP_' + fid), fid, f.chicos.map(function (k) { return { insId: k.insId, nombre: k.nombre, sala: k.sala, precio: k.precio, carnet: k.carnet && !k.parcial }; }), function () { VIEWS.revisar(); });
+  carnetPick($('#rdP_' + fid), fid, f.chicos.map(function (k) { return { insId: k.insId, nombre: k.nombre, sala: k.sala, precio: k.precio, carnet: k.carnet && !k.parcial }; }), function () { revReload(); });
 }
+function revReload() { call('reviewList').then(function (d) { REV = d; renderReview(); }).catch(fail); }
 // early bird vencido: la directora decide si se lo deja
 function ebPendHtml(fid, e) {
   if (!e) return '';
@@ -2164,10 +2173,10 @@ function revFamOk(el, fid) {
   el.disabled = true;
   var q = { ids: f.pagoIds }, ia = $('#rcA_' + fid), iu = $('#rcU_' + fid);
   if (ia && (ia.value !== '' || (iu && iu.value !== ''))) { q.contadoArs = numIn(ia.value) || 0; q.contadoUsd = iu ? (numIn(iu.value) || 0) : 0; }
+  var pos = (REV.familias || []).map(function (x) { return x.familiaId; }).indexOf(fid);
   call('markReviewed', q).then(function (d) {
+    REV_KEEP[fid] = pos < 0 ? 0 : pos;
     REV = d; renderReview();
-    // enseguida: llevarla a esa familia en "Revisados", con los botones del carnet
-    setTimeout(function () { revGo('rd_' + fid); }, 150);
     toast('Pago OK ✓ · ' + money(f.aRevisar) + ' a nombre de ' + USER.nombre + ((d.carnets || []).length ? ' · 🎟️ ya se puede mandar el carnet de: ' + d.carnets.join(', ') : ''));
   }).catch(function (e) { el.disabled = false; el.checked = false; fail(e); });
 }
