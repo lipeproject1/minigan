@@ -921,13 +921,14 @@ function renderFamily() {
       (ins ? '<span class="pill pri">' + esc(ins.sala) + '</span> ' + (ins.estado === 'Espera' ? '<span class="pill" style="background:#fdeeee;color:var(--bad)">⏳ lista de espera</span> ' : '') + (ins.carnetEnviado ? '<span class="pill ok">carnet ✓</span>' : '') : '<span class="pill">no inscripto</span>') +
       '<div class="small muted">' + esc([k.grado, k.sexo === 'N' ? 'Nena' : k.sexo === 'V' ? 'Varón' : '', k.salaAnterior ? 'antes: ' + k.salaAnterior : '', k.gradoSugerido && !k.inscripcion ? '(grado sugerido)' : ''].filter(String).join(' · ')) + '</div>' +
       (k.alergias ? '<div class="small" style="color:var(--bad)">⚠️ ' + esc(k.alergias) + '</div>' : '') +
-      (ins ? '<div class="small">' + weeksTxt(ins.semanasLista) + ' · <b' + (ins.estado === 'Espera' ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>' + money(ins.precioFinal) + '</b>' + (ins.estado === 'Espera' ? ' <span class="tiny" style="color:var(--bad)">no se cobra mientras espera</span>' : '') + (Number(ins.descEarlyBird) ? ' <span class="tiny" style="color:var(--ok)">(EB −' + money(ins.descEarlyBird) + ')</span>' : '') + '</div>' : '') +
+      (ins ? '<div class="small">' + weeksTxt(ins.semanasLista) + ' · <b' + (ins.estado === 'Espera' ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>' + money(ins.precioFinal) + '</b>' + (ins.estado === 'Espera' ? ' <span class="tiny" style="color:var(--bad)">no se cobra mientras espera</span>' : '') + (Number(ins.descEarlyBird) ? ' <span class="tiny" style="color:var(--ok)">(EB −' + money(ins.descEarlyBird) + ')</span>' : '') + '</div>' +
+        (ins.precioPor ? '<div class="tiny muted">✏️ Precio puesto por ' + esc(ins.precioPor) + '</div>' : '') : '') +
       '</div></div><div class="actions" style="margin-top:8px">' +
       '<button class="btn sec sm" onclick="enrollForm(' + i + ')">' + (ins ? 'Cambiar' : 'Inscribir') + '</button>' +
       (ins && ins.estado === 'Espera' && can('directora,secretaria') ? '<button class="btn sm" onclick="setEnroll(\'' + ins.id + '\',\'Inscripto\')">✓ Darle el lugar</button>' : '') +
       (ins ? '<button class="btn ghost sm" onclick="setEnroll(\'' + ins.id + '\',\'Baja\')">Dar de baja</button>' : '') +
-      (ins && can('directora') ? '<button class="btn ghost sm" onclick="changePrice(\'' + ins.id + '\',' + Number(ins.precioFinal) + ')">Cambiar precio</button>' : '') +
-      (ins && can('directora') && String(ins.earlyBird).toUpperCase() !== 'SI' ? '<button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',false)">⏰ Dar early bird (15%)</button><button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',true)">⏰ Early bird efectivo (20%)</button>' : '') +
+      (ins && can('directora,secretaria') ? '<button class="btn ghost sm" onclick="changePrice(\'' + ins.id + '\',' + Number(ins.precioFinal) + ')">Cambiar precio</button>' : '') +
+      (ins && can('directora,secretaria') && String(ins.earlyBird).toUpperCase() !== 'SI' ? '<button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',false)">⏰ Dar early bird (15%)</button><button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',true)">⏰ Early bird efectivo (20%)</button>' : '') +
       (!ins && k.baja ? '<button class="btn ghost sm" onclick="setEnroll(\'' + k.baja.id + '\',\'Inscripto\')">Reactivar</button>' : '') +
       '</div><div id="ef' + i + '"></div></div>';
   });
@@ -1047,11 +1048,15 @@ function setEnroll(id, estado) {
 }
 function giveEB(id, efe) {
   if (!confirm(efe ? '¿Darle el early bird EFECTIVO (20%)? Se le pone el precio early bird y el descuento por efectivo a la familia.' : '¿Darle el early bird (15%)? Su precio pasa al precio early bird.')) return;
-  call('giveEarlyBird', { id: id, efectivo: !!efe }).then(function (d) { famRefresh(d); toast('⏰ Early bird puesto'); }).catch(fail);
+  var q = { id: id, efectivo: !!efe };
+  if (USER.rol === 'secretaria') { var a = prompt('¿Quién lo aprobó? (Baila o Elka)', ''); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
+  call('giveEarlyBird', q).then(function (d) { famRefresh(d); toast('⏰ Early bird puesto'); }).catch(fail);
 }
 function changePrice(id, cur) {
   var n = prompt('Precio final para este chico:', cur); if (n === null) return;
-  call('setPrice', { id: id, precioFinal: numIn(n) }).then(function (d) { famRefresh(d); toast('Precio actualizado'); }).catch(fail);
+  var q = { id: id, precioFinal: numIn(n) };
+  if (USER.rol === 'secretaria') { var a = prompt('¿Quién aprobó este precio? (Baila o Elka)', ''); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
+  call('setPrice', q).then(function (d) { famRefresh(d); toast('Precio actualizado'); }).catch(fail);
 }
 function carnetToast(c) { if (c && c.enviado) setTimeout(function () { toast('🎟️ ' + c.motivo); }, 1200); }
 
