@@ -2108,9 +2108,9 @@ function revPick(fid) {
 function parcHtml(l) {
   if (!l || !l.length) return '';
   return '<div class="card" style="border:2px solid #e3a33b"><h2>🎟️ ' + devT('Carnets sin la última semana', 'Carnets without the last week') + ' (' + l.length + ')</h2>' +
-    '<p class="small muted">' + devT('Tienen plan y todavía deben: el carnet salió sin la última semana. Cuando terminan de pagar, se les manda el completo. Unos días antes de la última semana llega un mail de aviso.', 'They have a plan and still owe, so the carnet went out without the last week. When they finish paying, send the full one. A few days before the last week an email reminder arrives.') + '</p>' +
+    '<p class="small muted">' + devT('Tienen plan y todavía deben: el carnet de cada chico salió sin su última semana. Cuando terminan de pagar, se les manda el completo. 4 días antes de esa semana llega un mail de aviso.', 'They have a plan and still owe, so each kid\'s carnet went out without that kid\'s last week. When they finish paying, send the full one. 4 days before that week an email reminder arrives.') + '</p>' +
     l.map(function (x) {
-      return '<div class="li" style="cursor:pointer" onclick="openFamily(\'' + x.familiaId + '\')"><div><b class="noen">' + esc(x.apellido) + '</b> <span class="small muted noen">' + esc(x.chicos.map(function (k) { return k.nombre; }).join(', ')) + '</span></div>' +
+      return '<div class="li" style="cursor:pointer" onclick="openFamily(\'' + x.familiaId + '\')"><div><b class="noen">' + esc(x.apellido) + '</b> <span class="small muted noen">' + esc(x.chicos.map(function (k) { return k.nombre + ' (' + devT('falta sem ', 'missing wk ') + k.semana + ')'; }).join(', ')) + '</span></div>' +
         '<div>' + (x.saldo > 0 ? '<span class="pill bad">' + devT('Debe', 'Owes') + ' ' + money(x.saldo) + '</span>' : '<span class="pill ok">' + devT('Pagó: mandar completo', 'Paid: send the full one') + '</span>') + '</div></div>';
     }).join('') + '</div>';
 }
