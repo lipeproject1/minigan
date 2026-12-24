@@ -522,6 +522,7 @@ VIEWS.inicio = function () {
         '<div class="actions"><button class="btn acc block" onclick="show(\'gastos\')">📸 Cargar un gasto</button><button class="btn sec block" onclick="show(\'listas\')">Listas por sala</button></div>';
       return V(h);
     }
+    if (USER.rol === 'secretaria' && d.devolver) h += '<div id="devBox">' + devHtml(d.devolver) + '</div>';
     if (USER.rol === 'secretaria' && d.consultasAbiertas) h += '<div class="banner warn">❓ Baila te dejó ' + d.consultasAbiertas + (d.consultasAbiertas === 1 ? ' consulta' : ' consultas') + ' sobre pagos. <a href="#" onclick="checkQuestions();return false">Responder</a></div>';
     if (USER.rol === 'directora' && (d.porRevisar || d.respuestasNuevas)) h += '<div class="banner info">🔎 ' + (d.porRevisar ? d.porRevisar + ' pagos para revisar' : '') + (d.porRevisar && d.respuestasNuevas ? ' · ' : '') + (d.respuestasNuevas ? d.respuestasNuevas + ' respuestas de la secretaria' : '') + ' → <a href="#" onclick="show(\'revisar\');return false">Revisar pagos</a></div>';
     if (d.dolar && d.dolar.compra) h += '<div class="card" style="display:flex;align-items:center;gap:14px;padding:12px 16px"><div style="font-size:30px">💵</div><div style="flex:1">' +
@@ -1857,8 +1858,10 @@ function renderReview() {
     '<div class="stat"><b style="color:var(--ok)">' + d.revisados + '</b><span>revisados OK (' + money(d.revisadoTotal) + ')</span></div></div>';
   h += '<div class="card en"><input id="rq" placeholder="🔍 Search family (2 letters is enough)…" oninput="REV_Q=this.value;revFilter()" onkeydown="if(event.key===\'Enter\'){var x=$(\'#rres .li\');if(x)x.click();event.preventDefault();}" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:18px" value="' + esc(REV_Q) + '"><div id="rres" class="list"></div>' +
     '<div class="actions" style="margin-top:8px"><button class="btn acc" onclick="revJump()">⏳ To review (' + (d.familias || []).length + ')</button>' +
-    ((d.hechos || []).length ? '<button class="btn ghost" onclick="revGo(\'rdBox\')">✅ Checked recently (' + d.hechos.length + ')</button>' : '') + '</div></div>';
+    ((d.hechos || []).length ? '<button class="btn ghost" onclick="revGo(\'rdBox\')">✅ Checked recently (' + d.hechos.length + ')</button>' : '') +
+    (d.devolver && (d.devolver.extra.length + d.devolver.hacer.length) ? '<button class="btn ghost" onclick="revGo(\'devBox\')">↩ Money to give back (' + (d.devolver.extra.length + d.devolver.hacer.length) + ')</button>' : '') + '</div></div>';
   h += revDoneHtml(d.hechos || []);
+  h += '<div id="devBox">' + devHtml(d.devolver) + '</div>';
   if ((d.porDirectora || []).length) {
     h += '<div class="card"><h2>👩‍💼 Plata revisada por cada directora</h2><p class="small muted">Cada pago revisado OK queda a nombre de quien lo revisó: esa plata le corresponde a ella.</p>' +
       d.porDirectora.map(function (b, i) {
@@ -2094,6 +2097,44 @@ function revPick(fid) {
   } else if (document.getElementById('rd_' + fid)) revGo('rd_' + fid);
   else openFamily(fid);
 }
+// ↩ plata para devolver (directora en Revisar pagos, secretaria en Inicio)
+function devT(es, en) { return USER && USER.rol === 'secretaria' ? es : en; }
+function devHtml(b) {
+  if (!b || !(b.extra.length + b.hacer.length)) return '';
+  var h = '<div class="card" style="border:2px solid #b45309"><h2>↩ ' + devT('Plata para devolver', 'Money to give back') + '</h2>' +
+    '<p class="small muted">' + devT('Familias que pagaron de más. Preguntales si se lo devolvemos (a qué alias) o si queda de donación.', 'Families that paid too much. The secretary asks them: give it back (to which alias) or keep it as a donation.') + '</p>';
+  h += b.extra.map(function (f) {
+    return '<div class="kid" style="margin-top:8px"><div class="kid-h"><div><b class="noen">' + esc(f.apellido) + '</b> <span class="small muted noen">' + esc(f.nombreMama) + '</span>' +
+      (f.cel ? ' <a class="small" href="https://wa.me/549' + String(f.cel).replace(/\D/g, '').replace(/^0?(54)?9?/, '') + '" target="_blank">💬 WhatsApp</a>' : '') + '</div>' +
+      '<button class="btn ghost sm" onclick="openFamily(\'' + f.familiaId + '\')">👪</button></div>' +
+      '<div>' + devT('Pagó', 'Paid') + ' ' + money(f.pagado) + ' · ' + devT('tenía que pagar', 'had to pay') + ' ' + money(f.total) + ' → <b style="color:#b45309">' + money(f.extra) + ' ' + devT('de más', 'extra') + '</b></div>' +
+      (f.pendientes ? '<div class="tiny" style="color:var(--bad)">⚠️ ' + devT('Tiene comprobantes sin confirmar: revisalos antes.', 'Has unconfirmed receipts: check them first.') + '</div>' : '') +
+      '<div style="display:flex;gap:6px;margin-top:6px"><input id="dvA_' + f.familiaId + '" class="noen" placeholder="' + devT('Alias para devolver', 'Alias to send it to') + '" value="' + esc(f.alias) + '" style="flex:1">' +
+      '<button class="btn ghost sm" onclick="devAlias(this,\'' + f.familiaId + '\')">' + devT('Guardar', 'Save') + '</button></div>' +
+      '<div class="actions" style="margin-top:6px"><button class="btn sm" style="background:#b45309" onclick="devRefund(this,\'' + f.familiaId + '\',' + f.extra + ')">↩ ' + devT('Devolver por transferencia', 'Give back by transfer') + '</button>' +
+      '<button class="btn ghost sm" onclick="devRefund(this,\'' + f.familiaId + '\',' + f.extra + ',true)">💵 ' + devT('Devolver en efectivo', 'Give back in cash') + '</button>' +
+      '<button class="btn ghost sm" onclick="devDonate(this,\'' + f.familiaId + '\',' + f.extra + ')">🎁 ' + devT('Queda de donación', 'Keep as donation') + '</button></div></div>';
+  }).join('');
+  if (b.hacer.length) h += '<h3 style="margin-top:14px">💸 ' + devT('Transferencias que hay que hacer', 'Transfers still to make') + '</h3>' + b.hacer.map(function (x) {
+    return '<div class="kid" style="margin-top:6px"><div class="kid-h"><div><b class="noen">' + esc(x.apellido) + '</b> · <b>' + money(x.monto) + '</b></div><button class="btn ghost sm" onclick="openFamily(\'' + x.familiaId + '\')">👪</button></div>' +
+      '<div class="small noen">' + esc(x.nota) + '</div>' + (x.cuenta ? '<div class="tiny muted">' + devT('Desde', 'From') + ': ' + esc(x.cuenta) + '</div>' : '') +
+      '<div class="actions" style="margin-top:6px"><button class="btn sm" style="background:var(--ok)" onclick="devDone(this,\'' + x.id + '\')">✓ ' + devT('Ya se transfirió', 'Transfer done') + '</button></div></div>';
+  }).join('');
+  return h + '</div>';
+}
+function devPut(b) { var el = $('#devBox'); if (el) el.innerHTML = devHtml(b); if (REV) REV.devolver = b; }
+function devAlias(btn, fid) { busy(btn, call('setRefundAlias', { familiaId: fid, alias: v('dvA_' + fid) })).then(function (b) { devPut(b); toast('Guardado'); }).catch(fail); }
+function devRefund(btn, fid, extra, efe) {
+  var alias = v('dvA_' + fid);
+  if (!efe && !alias) { toast(devT('Primero escribí el alias de la familia', 'First type the family\'s alias'), true); return; }
+  var m = prompt(devT('¿Cuánto se devuelve?', 'How much to give back?'), extra); if (m === null) return;
+  busy(btn, call('refundExtra', { familiaId: fid, monto: numIn(m), alias: alias, metodo: efe ? 'Efectivo' : 'Transferencia' })).then(function (b) { devPut(b); toast(efe ? devT('Devolución en efectivo anotada', 'Cash refund recorded') : devT('Anotado: falta hacer la transferencia', 'Recorded: the transfer still has to be made')); }).catch(fail);
+}
+function devDonate(btn, fid, extra) {
+  var m = prompt(devT('¿Cuánto queda de donación?', 'How much stays as a donation?'), extra); if (m === null) return;
+  busy(btn, call('extraToDonation', { familiaId: fid, monto: numIn(m) })).then(function (b) { devPut(b); toast('🎁 ' + devT('Queda de donación', 'Kept as donation')); }).catch(fail);
+}
+function devDone(btn, id) { if (!confirm(devT('¿Ya se hizo la transferencia?', 'Was the transfer made?'))) return; busy(btn, call('refundDone', { id: id })).then(function (b) { devPut(b); toast('✓'); }).catch(fail); }
 function revDone(fid) { return (REV.hechos || []).filter(function (x) { return x.familiaId === fid; })[0]; }
 function revSetCount(btn, fid) {
   var a = $('#rdA_' + fid).value, u = $('#rdU_' + fid).value;
