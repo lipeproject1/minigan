@@ -370,11 +370,47 @@ var TABS = [
   ['archivos', 'Archivos', ['directora', 'secretaria', 'jefa']]
 ];
 
-function call(action, payload) {
+function rawCall(action, payload) {
   return server('api', [TOKEN, action, payload || {}]).catch(function (e) {
     if (e.auth) { logout(true); }
     throw e;
   });
+}
+/* ---- pantallas al instante: se muestra lo último que se vio en este aparato y enseguida se actualiza solo.
+   Cualquier cambio (guardar, confirmar, borrar…) borra esa copia, así nunca se trabaja sobre datos viejos. */
+var READS = { home: 1, lists: 1, reviewList: 1, checkedPayments: 1, inscripcionesARevisar: 1, carnetsEnviados: 1, carnetsPendientes: 1,
+  newsList: 1, reminders: 1, priceBook: 1, staff: 1, becas: 1, expenses: 1, donations: 1, finance: 1, accounts: 1, moneyByAccount: 1,
+  countedList: 1, cashFamilies: 1, dollarsIn: 1, pendingPayments: 1, plans: 1, madrijot: 1, earlyBirdUnpaid: 1, files: 1 };
+var RC_ = null;
+function rcLoad() {
+  if (RC_ && RC_.token === TOKEN) return RC_;
+  try { RC_ = JSON.parse(store('mgi_rc') || 'null'); } catch (e) { RC_ = null; }
+  if (!RC_ || RC_.token !== TOKEN || !RC_.d) RC_ = { token: TOKEN, d: {} };
+  return RC_;
+}
+function rcSave() { try { if (LS) LS.setItem('mgi_rc', JSON.stringify(RC_)); } catch (e) { try { LS.removeItem('mgi_rc'); } catch (e2) {} } }
+function rcClear() { RC_ = { token: TOKEN, d: {} }; store('mgi_rc', null); }
+function call(action, payload) {
+  if (!READS[action]) { rcClear(); return rawCall(action, payload); }
+  var key = action + '|' + JSON.stringify(payload || {}), had = rcLoad().d[key], view = CUR;
+  if (had && Date.now() - had.t < 5000) return Promise.resolve(had.d);   // recién traído: no se vuelve a pedir
+  var p = rawCall(action, payload).then(function (data) {
+    var changed = !had || JSON.stringify(had.d) !== JSON.stringify(data);
+    rcLoad().d[key] = { t: Date.now(), d: data }; rcSave();
+    if (had && changed) rcRefresh(view);
+    return data;
+  });
+  if (had && Date.now() - had.t < 12 * 3600 * 1000) { p.catch(function () {}); return Promise.resolve(had.d); }
+  return p;
+}
+/** Llegaron datos nuevos para la pantalla que se está viendo: se redibuja sin perder lo que se está escribiendo. */
+function rcRefresh(view) {
+  if (CUR !== view || !VIEWS[view] || $('#modal')) return;
+  var a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a.value || '') !== '') return;
+  var y = window.scrollY;
+  VIEWS[view]();
+  setTimeout(function () { window.scrollTo(0, y); }, 60);
 }
 function fail(e) { toast(e.message || String(e), true); }
 
@@ -404,7 +440,7 @@ function doLogin(btn) {
 }
 function logout(expired) {
   if (!expired && TOKEN) call('logout').catch(function () {});
-  TOKEN = null; store('mgi_token', null); USER = null; closeModal(); store('mgi_boot', null);
+  TOKEN = null; store('mgi_token', null); USER = null; closeModal(); store('mgi_boot', null); store('mgi_rc', null); RC_ = null;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   showLogin(); if (expired) $('#ler').textContent = 'La sesión venció, volvé a entrar.';
 }
