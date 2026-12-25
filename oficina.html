@@ -2162,7 +2162,7 @@ function devHtml(b) {
       '<button class="btn ghost sm" onclick="devAlias(this,\'' + f.familiaId + '\')">' + devT('Guardar', 'Save') + '</button></div>' +
       '<div class="actions" style="margin-top:6px"><button class="btn sm" style="background:#b45309" onclick="devRefund(this,\'' + f.familiaId + '\',' + f.extra + ')">↩ ' + devT('Devolver por transferencia', 'Give back by transfer') + '</button>' +
       '<button class="btn ghost sm" onclick="devRefund(this,\'' + f.familiaId + '\',' + f.extra + ',true)">💵 ' + devT('Devolver en efectivo', 'Give back in cash') + '</button>' +
-      '<button class="btn ghost sm" onclick="devDonate(this,\'' + f.familiaId + '\',' + f.extra + ')">🎁 ' + devT('Queda de donación', 'Keep as donation') + '</button></div></div>';
+      '<button class="btn ghost sm" onclick="devDonate(this,\'' + f.familiaId + '\',' + f.extra + ')">🎁 ' + devT('Queda de donación (sale de la caja chica)', 'Keep as donation') + '</button></div></div>';
   }).join('');
   if (b.hacer.length) h += '<h3 style="margin-top:14px">💸 ' + devT('Transferencias que hay que hacer', 'Transfers still to make') + '</h3>' + b.hacer.map(function (x) {
     return '<div class="kid" style="margin-top:6px"><div class="kid-h"><div><b class="noen">' + esc(x.apellido) + '</b> · <b>' + money(x.monto) + '</b></div><button class="btn ghost sm" onclick="openFamily(\'' + x.familiaId + '\')">👪</button></div>' +
