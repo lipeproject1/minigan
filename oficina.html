@@ -1455,12 +1455,12 @@ VIEWS.listas = function () {
     var h = '<div class="card noprint">' + (jefa && USER.division ? '<p class="small muted" style="margin-top:0">Tu división: <b>' + esc(USER.division) + '</b></p>' : '') + '<div class="grid2">' + sel('Sala', 'lsS', [['', 'Todas las salas']].concat(groups.map(function (g) { return [g.sala, g.sala + ' (' + g.chicos.length + ')']; })), LST.sala, 'onchange="LST.sala=this.value;VIEWS.listas()"') +
       sel('Semana', 'lsW', [['', 'Todas']].concat(META.semanas.map(function (w) { return [w.numero, w.nombre + ' (' + fdate(w.desde).substring(0, 5) + ')']; })), LST.semana, 'onchange="LST.semana=this.value;VIEWS.listas()"') + '</div>' +
       '<p class="small muted">Elegí el <b>grupo</b> de cada chico en la columna "Grupo": se guarda solo y la lista queda ordenada por grupo.</p>' +
-      (jefa ? '' : '<div class="chips" style="margin-top:8px">' + [['', 'Todos'], ['pagaron', '✅ Solo los que pagaron'], ['deben', 'Los que deben']].map(function (c) {
+      (jefa ? '' : '<div class="chips" style="margin-top:8px">' + [['', 'Todos'], ['cuentan', '✅ Cuentan (pagaron, empezaron a pagar o beca)'], ['pagaron', 'Pagaron todo'], ['nada', '⚠️ No pagaron nada']].map(function (c) {
         return '<button class="' + ((LST.pago || '') === c[0] ? 'on' : '') + '" onclick="LST.pago=\'' + c[0] + '\';VIEWS.listas()">' + c[1] + '</button>'; }).join('') + '</div>') +
       '<div class="actions"><button class="btn sec sm" onclick="window.print()">🖨️ Imprimir</button></div></div>';
     var GR = ['', 'Grupo 1', 'Grupo 2', 'Grupo 3', 'Grupo 4', 'Grupo 5', 'Grupo 6', 'Grupo 7', 'Grupo 8'];
     groups.filter(function (g) { return !LST.sala || g.sala === LST.sala; }).forEach(function (g) {
-      if (!jefa && LST.pago) g.chicos = g.chicos.filter(function (c) { return LST.pago === 'pagaron' ? c.saldo <= 0 : c.saldo > 0; });
+      if (!jefa && LST.pago) g.chicos = g.chicos.filter(function (c) { return LST.pago === 'cuentan' ? c.cuenta : LST.pago === 'nada' ? !c.cuenta : LST.pago === 'pagaron' ? c.saldo <= 0 : c.saldo > 0; });
       if (!g.chicos.length && !LST.sala) return;
       var cuenta = {};
       g.chicos.forEach(function (c) { if (c.grupo) cuenta[c.grupo] = (cuenta[c.grupo] || 0) + 1; });
@@ -1475,7 +1475,7 @@ VIEWS.listas = function () {
             (jefa ? '' : '<td>' + esc(c.mama || '') + '<div class="tiny"><a href="tel:' + esc(c.celMama) + '">' + esc(c.celMama || c.celPapa || '') + '</a></div></td>') +
             '<td class="small">' + weeksTxt(c.semanas) + '</td>' +
             (jefa ? '' : '<td class="small" style="color:var(--bad)">' + esc(c.alergias) + (c.retiraCon ? '<div class="muted">Retira: ' + esc(c.retiraCon) + '</div>' : '') + '</td>' +
-              '<td class="noprint">' + (c.saldo > 0 ? '<span class="pill bad">debe</span>' : '<span class="pill ok">ok</span>') + (c.carnet ? '' : ' <span class="pill warn">sin carnet</span>') + '</td>') +
+              '<td class="noprint">' + (c.saldo > 0 ? (c.motivo ? '<span class="pill warn">' + esc(c.motivo) + '</span>' : '<span class="pill bad">no pagó</span>') : '<span class="pill ok">ok</span>') + (c.carnet ? '' : ' <span class="pill warn">sin carnet</span>') + '</td>') +
             '<td class="box"></td><td class="box"></td><td class="box"></td><td class="box"></td><td class="box"></td></tr>';
         }).join('') + '</table></div></div>';
     });
