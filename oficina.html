@@ -2891,14 +2891,37 @@ function tgRender(t) {
     '<p class="small muted">Las directoras y la secretaria consultan familias y cargan pagos desde Telegram. Creá el bot hablando con <b>@BotFather</b> en Telegram (/newbot) y pegá acá el token que te da.</p>' +
     '<div class="grid2">' + fld('Token de BotFather', 'tgT', '', 'type="password" autocomplete="off" placeholder="' + (t.tieneToken ? 'guardado ' + esc(t.tokenMask) + ' (dejá vacío para no cambiarlo)' : '123456:ABC…') + '"') +
     fld('@nombre del bot', 'tgB', t.bot, 'autocapitalize="off" placeholder="MiniGanIsroelBot"') +
-    sel('Cómo recibe los mensajes', 'tgM', [['webhook', 'Al instante (webhook)'], ['polling', 'Revisa cada minuto (si el webhook falla)']], t.modo) + '</div>' +
+    sel('Cómo recibe los mensajes', 'tgM', [['proxy', '⚡ Al instante (con Cloudflare)'], ['webhook', 'Directo (puede trabarse)'], ['polling', 'Revisa cada minuto']], t.modo, 'onchange="tgModo()"') + '</div>' +
+    '<div id="tgPx" style="display:' + (t.modo === 'proxy' ? 'block' : 'none') + ';margin-top:8px;padding:10px;background:#fff8e6;border-radius:12px">' +
+      '<b class="small">⚡ Respuesta inmediata con un Worker de Cloudflare (gratis)</b>' +
+      '<ol class="small" style="margin:6px 0 8px 18px;padding:0"><li>En <b>dash.cloudflare.com</b> → <b>Workers & Pages</b> → <b>Create</b> → <b>Hello World</b>. Ponele de nombre <b>mgi-telegram</b> y tocá <b>Deploy</b>.</li>' +
+      '<li>Tocá <b>Edit code</b>, borrá todo, pegá el código de abajo y tocá <b>Deploy</b>.</li>' +
+      '<li>Copiá la dirección del Worker (termina en <b>.workers.dev</b>), pegala acá abajo y tocá <b>Guardar</b>.</li></ol>' +
+      '<textarea id="tgCode" readonly style="width:100%;height:150px;font-family:monospace;font-size:11px">' + esc(tgWorkerCode(t.appUrl)) + '</textarea>' +
+      '<div class="actions" style="margin-top:4px"><button class="btn ghost sm" onclick="tgCopy()">📋 Copiar el código</button></div>' +
+      fld('Dirección del Worker', 'tgP', t.proxy, 'autocapitalize="off" placeholder="https://mgi-telegram.tunombre.workers.dev"') + '</div>' +
     '<label class="chk"><input type="checkbox" id="tgA" ' + (t.activo ? 'checked' : '') + '><span>Bot activo</span></label>' +
     (t.estado ? '<div class="small" style="margin-top:6px">' + (t.estado.error ? '⚠️ Último error de Telegram: ' + esc(t.estado.error) : '✅ Conectado') + (t.estado.pendientes ? ' · ' + t.estado.pendientes + ' mensajes en cola' : '') + '</div>' : '') +
     (t.bot && t.activo ? '<div class="small" style="margin-top:6px">Link: <a href="https://t.me/' + esc(t.bot) + '" target="_blank">t.me/' + esc(t.bot) + '</a></div>' : '') +
     '<div class="small" style="margin-top:8px"><b>Quiénes pueden usarlo:</b> ' + (us.length ? us.map(function (x) { return esc(x.nombre) + ' (@' + esc(x.telegramUsername) + (x.vinculado ? ' ✅' : ' · todavía no escribió') + ')'; }).join(', ') : 'nadie todavía. Editá cada usuario arriba y poné su usuario de Telegram.') + '</div>' +
     '<div class="actions"><button class="btn sm" onclick="tgSave(this)">Guardar</button>' + (t.tieneToken ? '<button class="btn ghost sm" style="color:var(--bad)" onclick="tgDel()">Eliminar integración</button>' : '') + '</div></div>';
 }
-function tgSave(btn) { busy(btn, call('tgSave', { token: v('tgT'), bot: v('tgB'), modo: v('tgM'), activo: v('tgA') })).then(function (t) { tgRender(t); toast(t.activo ? '🤖 Bot activo' : 'Guardado'); }).catch(fail); }
+function tgWorkerCode(app) {
+  return "// Mini Gan Isroel: puente Telegram -> app (contesta al instante)\n" +
+    "const APP = '" + app + "';\n" +
+    "export default {\n" +
+    "  async fetch(request, env, ctx) {\n" +
+    "    if (request.method !== 'POST') return new Response('mgi-telegram ok');\n" +
+    "    const url = new URL(request.url);\n" +
+    "    const body = await request.text();\n" +
+    "    ctx.waitUntil(fetch(APP + url.search, { method: 'POST', headers: { 'content-type': 'application/json' }, body, redirect: 'follow' }));\n" +
+    "    return new Response('{\"ok\":true}', { headers: { 'content-type': 'application/json' } });\n" +
+    "  }\n" +
+    "};\n";
+}
+function tgModo() { var x = $('#tgPx'); if (x) x.style.display = v('tgM') === 'proxy' ? 'block' : 'none'; }
+function tgCopy() { var t = $('#tgCode'); t.select(); try { navigator.clipboard.writeText(t.value).then(function () { toast('📋 Código copiado'); }, function () { document.execCommand('copy'); toast('📋 Código copiado'); }); } catch (e) { document.execCommand('copy'); toast('📋 Código copiado'); } }
+function tgSave(btn) { busy(btn, call('tgSave', { token: v('tgT'), bot: v('tgB'), modo: v('tgM'), activo: v('tgA'), proxy: $('#tgP') ? v('tgP') : '' })).then(function (t) { tgRender(t); toast(t.activo ? '🤖 Bot activo' : 'Guardado'); }).catch(fail); }
 function tgDel() { if (!confirm('¿Eliminar el bot? Se borra el token y deja de funcionar.')) return; call('tgDelete').then(function (t) { tgRender(t); toast('Integración eliminada'); }).catch(fail); }
 function saveUser(btn, id) { var q = { id: id, nombre: v('uN'), email: v('uE'), celular: v('uC'), rol: v('uR'), division: v('uD'), activo: v('uA') }; if ($('#uTG')) { q.telegramUsername = v('uTG'); q.telegramActivo = v('uTGA'); } busy(btn, call('saveUser', q)).then(function (d) { SET = d; renderSettings(d.pinNuevo); window.scrollTo(0, 0); }).catch(fail); }
 function resetPin(id, n) { if (!confirm('¿Generar un PIN nuevo para ' + n + '?')) return; call('resetPin', { id: id }).then(function (r) { renderSettings(r.pin); window.scrollTo(0, 0); }).catch(fail); }
