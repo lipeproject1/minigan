@@ -1507,10 +1507,28 @@ VIEWS.listas = function () {
       var cuenta = {};
       g.chicos.forEach(function (c) { if (c.grupo) cuenta[c.grupo] = (cuenta[c.grupo] || 0) + 1; });
       var resumen = Object.keys(cuenta).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); }).map(function (k) { return esc(k) + ': ' + cuenta[k]; }).join(' · ');
-      h += '<div class="card" style="page-break-after:always"><h2>' + esc(g.sala) + ' <span class="muted small">' + g.chicos.length + ' chicos' + (LST.semana ? ' · Semana ' + LST.semana : '') + '</span></h2>' +
-        (resumen ? '<div class="small muted" style="margin:-4px 0 8px">' + resumen + '</div>' : '') +
-        '<div class="scroll"><table class="t att"><tr><th>#</th><th>Grupo</th><th>Apellido</th><th>Nombre</th>' + (jefa ? '' : '<th>Mamá / cel</th>') + '<th>Semanas</th>' + (jefa ? '' : '<th>Notas</th><th class="noprint">Pago</th>') + '<th>L</th><th>M</th><th>M</th><th>J</th><th>V</th></tr>' +
-        g.chicos.map(function (c, i) {
+      // Si la sala está dividida en grupos, cada grupo es su propia lista (con su morá) (pedido Elka 29/12)
+      var moras = g.moras || {}, semTxt = (LST.semana ? ' · Semana ' + LST.semana : '');
+      var gnames = Object.keys(cuenta).sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); });
+      if (gnames.length) {
+        if (g.chicos.some(function (c) { return !c.grupo; })) gnames.push('');
+        gnames.forEach(function (gn) {
+          var lista = g.chicos.filter(function (c) { return (c.grupo || '') === gn; }), mora = gn ? (moras[gn] || '') : '';
+          h += '<div class="card" style="page-break-after:always"><div class="kid-h"><h2 style="margin:0 0 8px">' + esc(g.sala) + ' · ' + (gn ? esc(gn) : 'Sin grupo') + (mora ? ' · Morá ' + esc(mora) : '') + ' <span class="muted small">' + lista.length + ' chicos' + semTxt + '</span></h2>' +
+            (gn ? '<button class="btn ghost sm noprint" data-s="' + esc(g.sala) + '" data-g="' + esc(gn) + '" data-m="' + esc(mora) + '" onclick="setMora(this)">✏️ ' + (mora ? 'Morá' : 'Poner morá') + '</button>' : '') + '</div>' + lstTabla(lista, jefa) + '</div>';
+        });
+        return;
+      }
+      h += '<div class="card" style="page-break-after:always"><h2>' + esc(g.sala) + ' <span class="muted small">' + g.chicos.length + ' chicos' + semTxt + '</span></h2>' +
+        (resumen ? '<div class="small muted" style="margin:-4px 0 8px">' + resumen + '</div>' : '') + lstTabla(g.chicos, jefa) + '</div>';
+    });
+    V(h);
+  }).catch(fail);
+};
+function lstTabla(lista, jefa) {
+  var GR = ['', 'Grupo 1', 'Grupo 2', 'Grupo 3', 'Grupo 4', 'Grupo 5', 'Grupo 6', 'Grupo 7', 'Grupo 8'];
+  return '<div class="scroll"><table class="t att"><tr><th>#</th><th>Grupo</th><th>Apellido</th><th>Nombre</th>' + (jefa ? '' : '<th>Mamá / cel</th>') + '<th>Semanas</th>' + (jefa ? '' : '<th>Notas</th><th class="noprint">Pago</th>') + '<th>L</th><th>M</th><th>M</th><th>J</th><th>V</th></tr>' +
+        lista.map(function (c, i) {
           var opts = GR.indexOf(c.grupo) === -1 ? GR.concat([c.grupo]) : GR;
           return '<tr><td>' + (i + 1) + '</td><td><select class="grp noprint" onchange="setGrupo(this,\'' + c.insId + '\')">' + opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === c.grupo ? ' selected' : '') + '>' + (o ? esc(o) : '—') + '</option>'; }).join('') + '</select><span class="onlyprint">' + esc(c.grupo || '') + '</span></td>' +
             '<td>' + esc(c.apellido) + '</td><td><b>' + esc(c.nombre) + '</b></td>' +
@@ -1519,11 +1537,14 @@ VIEWS.listas = function () {
             (jefa ? '' : '<td class="small" style="color:var(--bad)">' + esc(c.alergias) + (c.retiraCon ? '<div class="muted">Retira: ' + esc(c.retiraCon) + '</div>' : '') + '</td>' +
               '<td class="noprint">' + (c.saldo > 0 ? (c.motivo ? '<span class="pill warn">' + esc(c.motivo) + '</span>' : '<span class="pill bad">no pagó</span>') : '<span class="pill ok">ok</span>') + (c.carnet ? '' : ' <span class="pill warn">sin carnet</span>') + '</td>') +
             '<td class="box"></td><td class="box"></td><td class="box"></td><td class="box"></td><td class="box"></td></tr>';
-        }).join('') + '</table></div></div>';
-    });
-    V(h);
-  }).catch(fail);
-};
+        }).join('') + '</table></div>';
+}
+function setMora(btn) {
+  var s = btn.getAttribute('data-s'), g = btn.getAttribute('data-g');
+  var m = prompt('¿Qué morá tiene ' + s + ' · ' + g + '? (dejalo vacío para sacarla)', btn.getAttribute('data-m') || '');
+  if (m === null) return;
+  call('setGroupMora', { sala: s, grupo: g, mora: m }).then(function () { toast('Guardado ✓'); VIEWS.listas(); }).catch(fail);
+}
 function setGrupo(selEl, insId) {
   selEl.disabled = true;
   call('setGroup', { insId: insId, grupo: selEl.value }).then(function () { selEl.disabled = false; toast('Grupo guardado ✓'); }).catch(function (e) { selEl.disabled = false; fail(e); });
