@@ -384,7 +384,7 @@ function rawCall(action, payload) {
    Cualquier cambio (guardar, confirmar, borrar…) borra esa copia, así nunca se trabaja sobre datos viejos. */
 var READS = { home: 1, lists: 1, reviewList: 1, checkedPayments: 1, inscripcionesARevisar: 1, carnetsEnviados: 1, carnetsPendientes: 1,
   newsList: 1, reminders: 1, priceBook: 1, staff: 1, becas: 1, expenses: 1, donations: 1, finance: 1, accounts: 1, moneyByAccount: 1,
-  countedList: 1, cashFamilies: 1, emergencias: 1, cierreDia: 1, backupInfo: 1, dollarsIn: 1, pendingPayments: 1, plans: 1, madrijot: 1, earlyBirdUnpaid: 1, files: 1 };
+  countedList: 1, cashFamilies: 1, carnetsFaltan: 1, emergencias: 1, cierreDia: 1, backupInfo: 1, dollarsIn: 1, pendingPayments: 1, plans: 1, madrijot: 1, earlyBirdUnpaid: 1, files: 1 };
 var RC_ = null;
 function rcLoad() {
   if (RC_ && RC_.token === TOKEN) return RC_;
@@ -2608,9 +2608,32 @@ function rinsAll(btn) {
 
 /* ---------- Carnets enviados (solo dirección) ---------- */
 var CE = null, CE_Q = '', CE_SOLO = false;
-VIEWS.carnets = function () { call('carnetsEnviados').then(function (d) { CE = d; renderCE(); }).catch(fail); };
+VIEWS.carnets = function () {
+  call('carnetsEnviados').then(function (d) { CE = d; renderCE(); return call('carnetsFaltan'); }).then(function (f) { CF = f; cfRender(); }).catch(fail);
+};
+// ---------------------------------------------------------------- 🎟️ chicos sin carnet (pestaña Carnets)
+var CF = null, CF_F = '';
+function cfHtml() {
+  if (!CF) return '';
+  var lbl = { listo: '✅ Ready to send', revisar: '🔎 Payment to review first', eb: '⏳ Early bird decision pending', debe: '💸 Still owes', otro: '❔ Other' };
+  var cnt = {}; CF.forEach(function (x) { cnt[x.estado] = (cnt[x.estado] || 0) + 1; });
+  var kids = CF.reduce(function (a, x) { return a + x.chicos.length; }, 0);
+  var h = '<div class="card noen"><h2>🎟️ Still without a carnet</h2><p class="small muted">Every kid signed up who hasn\'t received a carnet yet, or got one only for some weeks. Includes scholarships, payment plans and staff. Tap a family to open its file and send it from there.</p>';
+  if (!CF.length) return h + '<div class="banner ok">✅ Every kid signed up already has a carnet.</div></div>';
+  h += '<div class="small"><b>' + kids + '</b> kids in <b>' + CF.length + '</b> families</div><div class="chips"><button class="' + (CF_F ? '' : 'on') + '" onclick="CF_F=\'\';cfRender()">All (' + CF.length + ')</button>' +
+    Object.keys(lbl).filter(function (k) { return cnt[k]; }).map(function (k) { return '<button class="' + (CF_F === k ? 'on' : '') + '" onclick="CF_F=\'' + k + '\';cfRender()">' + lbl[k] + ' (' + cnt[k] + ')</button>'; }).join('') + '</div>';
+  h += CF.filter(function (x) { return !CF_F || x.estado === CF_F; }).map(function (x) {
+    return '<div class="kid" style="cursor:pointer" onclick="openFamily(\'' + esc(x.familiaId) + '\')"><div class="kid-h"><div><b>' + esc(x.apellido) + '</b> ' +
+      x.tags.map(function (t) { return '<span class="pill' + (t === 'beca' ? ' ok' : t === 'staff' ? ' pri' : ' warn') + '">' + ({ beca: 'scholarship', plan: 'payment plan', staff: 'staff' })[t] + '</span>'; }).join(' ') +
+      '<div class="small">' + x.chicos.map(function (k) { return esc(k.nombre) + ' <span class="muted">(' + esc(k.sala) + ')</span>' + (k.parcial ? ' <span class="pill warn">only some weeks</span>' : ''); }).join(' · ') + '</div>' +
+      '<div class="small" style="color:' + (x.estado === 'listo' ? '#1b7a3a' : 'var(--warn)') + '">' + lbl[x.estado] + (x.estado === 'debe' ? ': ' + money(x.saldo) : x.motivo && x.estado !== 'listo' ? ' · ' + esc(x.motivo) : '') + '</div>' +
+      '</div><span class="small muted">Open ›</span></div></div>';
+  }).join('');
+  return h + '</div>';
+}
+function cfRender() { var el = $('#cfBox'); if (el) el.innerHTML = cfHtml(); }
 function renderCE() {
-  $('#view').innerHTML = '<div class="card"><h2>🎟️ Carnets enviados</h2>' +
+  $('#view').innerHTML = '<div id="cfBox">' + cfHtml() + '</div><div class="card"><h2>🎟️ Carnets enviados</h2>' +
     '<p class="small muted">Cada carnet que se mandó por mail, para revisar que esté bien. Tocá 📄 para ver el PDF exacto que recibió la familia.</p>' +
     '<div class="small"><b>' + CE.total + '</b> chicos con carnet' + (CE.conAvisos ? ' · <span style="color:var(--warn)"><b>' + CE.conAvisos + '</b> para revisar</span>' : ' · ✅ ninguno con diferencias') + '</div>' +
     '<input id="ceQ" placeholder="🔍 Buscar chico, familia, sala o email…" value="' + esc(CE_Q) + '" oninput="CE_Q=this.value;renderCEList()" style="margin-top:10px">' +
