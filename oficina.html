@@ -1419,7 +1419,7 @@ function renderMBA() {
       return '<div class="kid" style="margin-top:8px"><div class="kid-h"><div><b>' + esc(b.alias) + '</b>' + (b.titular ? ' <span class="tiny muted">' + esc(b.titular) + '</span>' : '') + '</div><div class="price">' + money(mov ? b.queda : b.entro) + '</div></div>' +
         row('Pagos de familias (' + b.nPagos + ')', b.familias ? money(b.familias) : '') +
         ((b.lista || []).length ? '<details style="margin:4px 0"><summary class="small" style="cursor:pointer;color:var(--pri)">👀 Ver quién mandó (' + b.lista.length + ')</summary>' + b.lista.map(function (x) {
-          return '<div class="li" style="cursor:pointer" onclick="' + (x.familiaId ? 'openFamily(\'' + x.familiaId + '\')' : '') + '"><div><b>' + esc(x.familia || '—') + '</b>' + (x.concepto && x.concepto !== 'Cuota' ? ' <span class="tiny">(' + esc(x.concepto) + ')</span>' : '') +
+          return '<div class="li" style="cursor:pointer" onclick="' + (x.familiaId ? 'openFamily(\'' + x.familiaId + '\')' : '') + '"><div><b>' + esc(x.familia || '—') + '</b>' + (x.concepto && x.concepto !== 'Cuota' ? ' <span class="tiny">(' + esc(x.concepto) + ')</span>' : '') + (x.donacion ? ' <span class="tiny muted">(adentro: ' + money(x.donacion) + ' de donación)</span>' : '') +
             '<div class="tiny muted">' + fdate(x.fecha) + (x.titular ? ' · a nombre de: ' + esc(x.titular) : '') + '</div></div><div class="price" style="white-space:nowrap">' + money(x.monto) +
             (x.comprobante ? ' <a href="#" onclick="event.stopPropagation();viewFileInline(\'' + x.comprobante + '\');return false">📎</a>' : '') + '</div></div>';
         }).join('') + '</details>' : '') +
