@@ -1564,7 +1564,7 @@ VIEWS.gastos = function () {
       '<div class="thumbs" id="xth"></div><div class="grid2">' +
       fld('Monto *', 'xM', '', 'inputmode="decimal"') + fld('Fecha', 'xF', today(), 'type="date"') + fld('¿Dónde? (comercio)', 'xL', '') +
       sel('Categoría', 'xC', cats, cats[0]) + sel('¿Para quién?', 'xP', paras, 'General') +
-      sel('¿Cómo se pagó?', 'xMe', ['Caja chica', 'Plata de la colonia', 'Plata propia', 'baila.mp', 'elkabeuthner', 'Tarjeta de crédito', 'Transferencia', 'Otro'], 'Caja chica') + '</div>' +
+      sel('¿Cómo se pagó?', 'xMe', ['Caja chica', 'Plata de la colonia', 'Plata propia', 'bailab.mp', 'elkabeuthner', 'Tarjeta de crédito', 'Transferencia', 'Otro'], 'Caja chica') + '</div>' +
       '<div id="xPagoW" class="hide">' + fld('¿Quién lo pagó? (a quién hay que devolverle)', 'xPg', USER.nombre) + '</div>' + expCuentaField('xCu', '', '') +
       '<label>¿Qué se compró?</label><textarea id="xD" placeholder="Ej: 20 globos, cartulinas y fibrones para Gan 4"></textarea>' +
       '<p class="tiny muted">"Plata propia" = la persona lo pagó de su bolsillo y hay que devolvérselo.</p>' +
@@ -1642,7 +1642,7 @@ function editExp(id) {
   var g = EXP_DATA.gastos.filter(function (x) { return x.id === id; })[0]; if (!g) return;
   var box = $('#ge_' + id); if (box.innerHTML) { box.innerHTML = ''; return; }
   var cats = META.categoriasGasto.length ? META.categoriasGasto : ['Otros'], paras = ['General', 'Peuton / Maternal', 'Gan', 'Primaria', 'VIP', 'Madrijot', 'Oficina'];
-  var mets = ['Caja chica', 'Plata de la colonia', 'Plata propia', 'baila.mp', 'elkabeuthner', 'Tarjeta de crédito', 'Transferencia', 'Otro'];
+  var mets = ['Caja chica', 'Plata de la colonia', 'Plata propia', 'bailab.mp', 'elkabeuthner', 'Tarjeta de crédito', 'Transferencia', 'Otro'];
   var with_ = function (list, val) { return val && list.indexOf(val) < 0 ? list.concat([val]) : list; };
   box.innerHTML = '<div class="card" style="background:#fbfaf6;margin-top:8px"><div class="grid2">' +
     fld('Monto', 'eM_' + id, g.monto, 'inputmode="decimal"') + fld('Fecha', 'eF_' + id, String(g.fecha || '').substring(0, 10), 'type="date"') +
