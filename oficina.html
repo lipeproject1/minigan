@@ -598,6 +598,7 @@ VIEWS.inicio = function () {
         '<div id="ebBox"></div>' +
         parcHtml(d.parciales) +
         cieHomeHtml(d.cierresPend) +
+        infHomeHtml(d.informes) +
         (d.caja ? cajaHtml(d.caja) : '') +
         ((d.ebQuitados || []).length ? '<div class="card en"><h2>⏰ Pasaron a precio normal</h2><p class="small muted">No terminaron de pagar a tiempo y la app les quitó el early bird (no se tocaron becas, planes de pago ni precios especiales). Si a alguna familia se lo querés dejar, tocá ↩.</p>' +
           '<details><summary class="small">Ver las ' + d.ebQuitados.length + '</summary>' + d.ebQuitados.map(function (x) {
@@ -1120,7 +1121,7 @@ function payForm() {
       sel('¿De dónde sacaste el vuelto?', 'pVuO', [['', 'Elegí…'], ['mismo', 'De la misma plata que dio el padre'], ['caja', 'De la caja chica'], ['familia', 'Del sobre de otra familia']], '', 'onchange="payVuO()"') +
       '<div id="pVuFW" class="hide"><label>¿De qué sobre?</label><select id="pVuF"><option value="">Cargando…</option></select></div>' +
       '<div class="tiny muted">Así, cuando se cuenta la plata, cada sobre cuadra.</div></div>' +
-    fld('Fecha', 'pF', today(), 'type="date"') + '<div><label>Comprobante (foto o PDF, opcional)</label><input type="file" id="pFile" accept="image/*,application/pdf"></div>' + '<div id="pTiW" class="hide">' + fld('Titular de la cuenta que transfirió', 'pTi', '') + '</div>' + fld('Nota', 'pN', '') + '</div>' +
+    fld('Fecha', 'pF', today(), 'type="date"') + '<div><label>Comprobante (foto o PDF, opcional)</label><input type="file" id="pFile" accept="image/*,application/pdf"></div>' + '<div id="pTiW" class="hide">' + fld('Nombre que figura en el comprobante *', 'pTi', '') + fld('Fecha que figura en el comprobante *', 'pFc', '', 'type="date"') + '</div>' + fld('Nota', 'pN', '') + '</div>' +
     '<div id="pWarn"></div><label class="chk on"><input type="checkbox" id="pMail" checked><span>Mandar mail de "pago recibido"</span></label>' +
     '<div class="actions"><button class="btn sec sm" onclick="$(\'#payform\').innerHTML=\'\'">Cancelar</button><button class="btn acc" onclick="savePay(this)">Guardar pago</button></div></div>';
   payModeChange();
@@ -1164,7 +1165,8 @@ function payCheck() {
 function savePay(btn, confirmar) {
   var m = v('pM');
   var p = { familiaId: FAM.familia.id, concepto: v('pC'), metodo: m === 'Dólares' ? 'Efectivo' : m, moneda: m === 'Dólares' ? 'USD' : 'ARS', monto: numIn(v('pMo')),
-    tipoCambio: numIn(v('pTc')), vuelto: numIn(v('pVu')) || 0, vueltoMoneda: v('pVuM'), vueltoOrigen: v('pVuO'), vueltoFamiliaId: v('pVuF'), cuentaId: v('pCta'), fecha: v('pF'), titular: v('pTi'), nota: v('pN'), mandarMail: v('pMail'), confirmar: !!confirmar };
+    tipoCambio: numIn(v('pTc')), vuelto: numIn(v('pVu')) || 0, vueltoMoneda: v('pVuM'), vueltoOrigen: v('pVuO'), vueltoFamiliaId: v('pVuF'), cuentaId: v('pCta'), fecha: v('pF'), titular: v('pTi'), nota: v('pN'), mandarMail: v('pMail'), confirmar: !!confirmar , fechaComp: v('pFc') };
+  if ($('#pTiW') && !$('#pTiW').classList.contains('hide') && (!String(p.titular || '').trim() || !p.fechaComp)) { toast('Falta el nombre y la fecha que figuran en el comprobante', true); return; }
   var fl = $('#pFile') && $('#pFile').files[0];
   var go = fl ? readFile(fl, 1800).then(function (r) { p.comprobante = { mime: r.mime, data: r.data }; return call('addPayment', p); }) : call('addPayment', p);
   busy(btn, go).then(function (d) {
@@ -1950,6 +1952,22 @@ function renderCie(o) {
 function cieCerrar(btn) {
   var n = ($('#cieNota') || {}).value || '';
   busy(btn, call('cierreConfirmar', { dia: CIE_DIA, nota: n })).then(function (o) { toast('Day closed ✓'); renderCie(o); }).catch(fail);
+}
+function infHomeHtml(l) {
+  if (!l || !l.length) return '';
+  return l.map(function (s) {
+    var dm = function (x) { var p = String(x).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : x; };
+    return '<div class="card noen"><h2>📨 Report for ' + esc(s.alias) + (s.pendiente ? ' <span class="pill warn">waiting for you</span>' : '') + '</h2>' +
+      '<p class="small muted">What came into ' + esc(s.alias) + ' and wasn\'t reported yet. Check it and send it to <b>' + esc(s.email) + '</b> (with the receipts attached). Every week it\'s prepared on its own and you get a reminder until it\'s sent.</p>' +
+      s.items.map(function (x) { return '<div class="tot small"><div>' + dm(x.fecha) + (x.fechaApp ? ' <span class="tiny muted">(app date)</span>' : '') + ' · ' + esc(x.nombre) + (x.sinNombre ? ' <span class="pill warn">name not on file</span>' : '') +
+        (x.comprobante ? ' <a href="#" onclick="viewFileInline(\'' + esc(x.comprobante) + '\');return false">📎</a>' : '') + '</div><div class="price">' + money(x.monto) + '</div></div>'; }).join('') +
+      '<div class="tot"><div><b>Total (' + s.items.length + ')</b></div><div class="price"><b>' + money(s.total) + '</b></div></div>' +
+      '<button class="btn acc block" style="margin-top:8px" onclick="infSend(this,\'' + esc(s.cuentaId) + '\',\'' + esc(s.email) + '\')">✅ Send to ' + esc(s.email) + '</button></div>';
+  }).join('');
+}
+function infSend(btn, id, email) {
+  if (!confirm('Send this report with the receipts to ' + email + '?')) return;
+  busy(btn, call('informeSemanalEnviar', { cuentaId: id })).then(function (r) { toast('✅ ' + r.r.motivo); show('inicio'); }).catch(fail);
 }
 function cieHomeHtml(l) {
   if (!l || !l.length) return '';

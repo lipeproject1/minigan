@@ -702,7 +702,8 @@ function estadoHtml() {
         '<button class="btn sec block" onclick="cashIntent(this,false)">Voy a pagar en efectivo</button>') + '</div>';
     h += '<h3 style="margin-top:18px">¿Pagaste por transferencia? Subí el comprobante</h3>' +
       '<div class="grid2"><div><label>Monto transferido</label><input id="um" inputmode="decimal" value="' + (pend > 0 ? Math.round(pend) : '') + '"></div>' +
-      '<div><label>Nombre del titular que transfirió</label><input id="ut" placeholder="Como figura en la cuenta"></div></div>' +
+      '<div><label>Nombre que figura en el comprobante *</label><input id="ut" placeholder="Quién transfirió, como dice el comprobante"></div>' +
+      '<div><label>Fecha que figura en el comprobante *</label><input id="ud" type="date" max="' + new Date().toISOString().slice(0, 10) + '"></div></div>' +
       '<label>Foto o PDF del comprobante</label><input id="uf" type="file" accept="image/*,application/pdf">' +
       '<div id="er" class="err"></div><div class="actions"><button class="btn block" onclick="upload(this)">Enviar comprobante</button></div></div>';
   }
@@ -746,8 +747,10 @@ function upload(btn) {
   var f = $('#uf').files[0], m = numIn($('#um').value);
   if (!m) { $('#er').textContent = 'Poné el monto.'; return; }
   if (!f) { $('#er').textContent = 'Elegí la foto o PDF del comprobante.'; return; }
+  if (!$('#ut').value.trim()) { $('#er').textContent = 'Escribí el nombre que figura en el comprobante.'; return; }
+  if (!$('#ud').value) { $('#er').textContent = 'Poné la fecha que figura en el comprobante.'; return; }
   busy(btn, readFile(f).then(function (file) {
-    return server('pub', ['uploadReceipt', { token: S.token, monto: m, titular: $('#ut').value, cuentaId: S.estado.cuenta ? S.estado.cuenta.id : '', file: file }]);
+    return server('pub', ['uploadReceipt', { token: S.token, monto: m, titular: $('#ut').value, fechaComp: $('#ud').value, cuentaId: S.estado.cuenta ? S.estado.cuenta.id : '', file: file }]);
   })).then(function (r) { S.subido = { monto: m, hora: new Date() }; loadFamily(r); S.justDone = false; render(); window.scrollTo(0, 0); toast('✅ ¡Comprobante subido!'); })
     .catch(function (e) { $('#er').textContent = e.message; });
 }
