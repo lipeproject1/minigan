@@ -2147,10 +2147,18 @@ function revCardHtml(f) {
       revFicha(f) + revHist(f) + revPend(f) +
       row('Pagó', money(f.pagado) + (dif === 0 ? ' <span style="color:var(--ok)">✅</span>' : dif < 0 ? ' <span style="color:var(--warn)">⚠️ ' + money(-dif) + ' de más</span>' : ' <span style="color:var(--bad)">· falta ' + money(dif) + '</span>')) +
       ((f.pagoIds || []).length ? revCountBox(f) +
-      '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">La plata (' + money(f.aRevisar) + ') queda a nombre de <b>' + esc(USER.nombre) + '</b></span></span></label>' : '') + '</div>';
+      '<label class="chk" style="margin-top:10px;padding:10px;border:2px solid var(--acc);border-radius:12px;cursor:pointer"><input type="checkbox" onchange="revFamOk(this,\'' + f.familiaId + '\')"><span><b>Pago OK</b><br><span class="small muted">' + revOkTxt(f) + '</span></span></label>' : '') + '</div>';
   }).join('');
 }
 // ---- ficha, pagos en orden y comprobantes, todo abierto en la tarjeta ----
+function revOkTxt(f) {
+  var efe = 0, ctas = {};
+  (f.pagos || []).forEach(function (p) { if (/efectivo/i.test(p.metodo || '')) efe += Number(p.montoARS) || 0; else { var k = p.cuenta || p.metodo || 'account'; ctas[k] = (ctas[k] || 0) + (Number(p.montoARS) || 0); } });
+  var t = [];
+  if (efe) t.push('Cash ' + money(efe) + ' goes into <b>' + esc(USER.nombre) + '</b>\'s money in hand');
+  Object.keys(ctas).forEach(function (k) { t.push(money(ctas[k]) + ' stays in <b>' + esc(k) + '</b>: you are only checking it'); });
+  return t.join('<br>') || 'Money (' + money(f.aRevisar) + ')';
+}
 var REV_IMG = {};
 function revImg(id) {
   if (!id) return '';
