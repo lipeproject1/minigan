@@ -976,6 +976,7 @@ function renderFamily() {
       (ins && can('directora') ? '<button class="btn ghost sm" onclick="carnetSee(this,\'' + ins.id + '\')">📄 ' + (ins.carnetEnviado ? 'Ver carnet' : 'Vista previa del carnet') + '</button>' : '') +
       (ins && can('directora,secretaria') ? '<button class="btn ghost sm" onclick="changePrice(\'' + ins.id + '\',' + Number(ins.precioFinal) + ')">Cambiar precio</button>' : '') +
       (ins && can('directora,secretaria') && String(ins.earlyBird).toUpperCase() !== 'SI' ? '<button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',false)">⏰ Dar early bird (15%)</button><button class="btn ghost sm" onclick="giveEB(\'' + ins.id + '\',true)">⏰ Early bird efectivo (20%)</button>' : '') +
+      (ins && can('directora,secretaria') ? '<button class="btn ghost sm" onclick="giveDec(\'' + ins.id + '\')">💲 Dar precio diciembre</button>' : '') +
       (!ins && k.baja ? '<button class="btn ghost sm" onclick="setEnroll(\'' + k.baja.id + '\',\'Inscripto\')">Reactivar</button>' : '') +
       '</div><div id="ef' + i + '"></div></div>';
   });
@@ -1098,6 +1099,12 @@ function giveEB(id, efe) {
   var q = { id: id, efectivo: !!efe };
   if (USER.rol === 'secretaria') { var a = prompt('¿Quién lo aprobó? (Baila o Elka)', 'Elka'); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
   call('giveEarlyBird', q).then(function (d) { famRefresh(d); toast('⏰ Early bird puesto'); }).catch(fail);
+}
+function giveDec(id) {
+  if (!confirm('¿Darle el precio de diciembre? Se le pone el precio común (sin early bird) que regía en diciembre, antes de los precios de enero. La app no se lo cambia después.')) return;
+  var q = { id: id };
+  if (USER.rol === 'secretaria') { var a = prompt('¿Quién lo aprobó? (Baila o Elka)', 'Elka'); if (a === null) return; if (!a.trim()) { toast('Escribí quién lo aprobó', true); return; } q.aprobo = a; }
+  call('giveDecPrice', q).then(function (d) { famRefresh(d); toast('💲 Precio diciembre puesto'); }).catch(fail);
 }
 function changePrice(id, cur) {
   var n = prompt('Precio final para este chico:', cur); if (n === null) return;
